@@ -53,6 +53,12 @@ func goodSyllabus() -> Syllabus {
         Case("nothing essential", says: "essential") { $0.modules[0].lessons[0].essential = false },
         Case("unknown dependency", says: "'ghost'") { $0.modules[0].lessons[0].dependsOn = ["ghost"] },
         Case("dependency comes later", says: "come before") { $0.modules[0].lessons[0].dependsOn = ["l-blend"] },
+        Case("a lesson for every item", says: "too many") { s in
+            for n in 0..<24 {
+                s.items.append(ChecklistItem(id: "i\(n)", text: "T", level: .core, sources: ["docs"]))
+                s.modules[n % 4].lessons.append(PlannedLesson(id: "n\(n)", title: "N", goal: "G", items: ["i\(n)"]))
+            }
+        },
         Case("module too large", says: "1 to 7 lessons") { s in
             for n in 0..<8 { s.modules[3].lessons.append(PlannedLesson(id: "n\(n)", title: "N", goal: "G", items: ["trade"])) }
         },

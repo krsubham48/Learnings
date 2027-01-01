@@ -61,7 +61,10 @@ public struct Steps: Sendable {
     /// Puts the checklist into lessons.
     public func arrange(_ syllabus: Syllabus, focus: String = "") async throws -> Syllabus {
         let items = syllabus.items.map { "\($0.id) | \($0.level.rawValue) | \($0.text)" }.joined(separator: "\n")
-        let task = try Prompt.load("arrange", ["topic": syllabus.title, "focus": Self.focus(focus), "items": items])
+        let task = try Prompt.load("arrange", [
+            "topic": syllabus.title, "focus": Self.focus(focus), "items": items,
+            "count": String(syllabus.items.count), "fewest": String(max(4, syllabus.items.count * 2 / 9)), "most": String(max(6, syllabus.items.count / 3)),
+        ])
         let (arranged, faults) = try await repairing(nil as Syllabus?, issues: { $0.issues() }) { previous, faults in
             let prompt = try previous.map { try Self.repair(task, previous: ["modules": $0.modules], faults, how: Self.wholeAnswer) } ?? task
             let answer: ArrangeAnswer = try await ask("arrange", about: syllabus.title, models.writing, .arrange, prompt, usesWeb: false, costLimit: 4)

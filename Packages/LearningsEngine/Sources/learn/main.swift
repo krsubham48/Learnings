@@ -3,7 +3,8 @@ import LearningsCore
 import LearningsEngine
 
 // Runs one research step from the terminal, on the same files as the app.
-//   swift run learn syllabus "Docker" [--support-dir <folder>]
+//   swift run learn syllabus "Docker" [--again] [--support-dir <folder>]
+// --again arranges the lessons once more, from the same checklist.
 
 func stop(_ message: String) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -16,6 +17,8 @@ if let flag = arguments.firstIndex(of: "--support-dir"), arguments.indices.conta
     support = URL(filePath: arguments[flag + 1])
     arguments.removeSubrange(flag...flag + 1)
 }
+let again = arguments.contains("--again")
+arguments.removeAll { $0 == "--again" }
 guard arguments.count == 2, arguments[0] == "syllabus" else { stop("Use: learn syllabus <topic>") }
 guard let program = ClaudeCLI.find(chosen: nil) else { stop("Claude isn't installed.") }
 
@@ -29,6 +32,7 @@ let steps = Steps(claude: claude, models: Models(), store: store, today: today, 
 setvbuf(stdout, nil, _IOLBF, 0)
 do {
     var job = try store.loadJob() ?? ResearchJob(topic: id, title: title, focus: "")
+    if again, job.phase == .review { job.phase = .arranging }
     guard [.collecting, .arranging].contains(job.phase) else { stop("\(title) already has a syllabus.") }
     let collected = try await steps.collect(topic: title, focus: job.focus)
     print("\(collected.sources.count) sources, \(collected.items.count) items")

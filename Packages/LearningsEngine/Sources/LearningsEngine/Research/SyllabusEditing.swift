@@ -72,6 +72,9 @@ extension Syllabus {
                 }
             }
         }
+        if items.count >= 20, lessons.count * 5 > items.count * 2 {
+            add("lessons", "\(lessons.count) lessons for \(items.count) items is too many, because nobody has time for it; combine items that belong together into at most \(items.count / 3)")
+        }
         let essential = lessons.count(where: \.essential)
         if essential == 0 { add("lessons", "none is marked as essential") }
         if essential * 2 > lessons.count { add("lessons", "\(essential) of \(lessons.count) are essential; at most half may be") }
