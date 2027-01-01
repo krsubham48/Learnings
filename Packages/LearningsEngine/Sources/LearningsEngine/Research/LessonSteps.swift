@@ -5,8 +5,10 @@ import SampleTopic
 /// A lesson on its way to the reader.
 public struct LessonOutcome: Codable, Equatable, Sendable {
     public var lesson: Lesson
-    /// Checklist items it says it teaches.
+    /// Checklist items it teaches: says the writer at first, and then the fact check.
     public var covers: [String]
+    /// What the fact check misses, by checklist item.
+    public var missing: [String: String] = [:]
     /// Pictures it wanted that no building block can show.
     public var wishes: [String]
     /// What the fact check looked at.
@@ -118,11 +120,10 @@ extension Steps {
 
     private func writingTask(_ planned: PlannedLesson, _ syllabus: Syllabus, _ notes: SourceNotes) throws -> String {
         let all = syllabus.lessons, index = all.firstIndex { $0.id == planned.id } ?? 0
-        let texts = Dictionary(syllabus.items.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
         return try Prompt.load("write", [
             "topic": syllabus.title, "style": Prompt.load("style"), "example": example ?? Self.handWritten, "title": planned.title, "goal": planned.goal, "minutes": String(planned.minutes),
             "level": syllabus.modules.first { $0.lessons.contains { $0.id == planned.id } }?.level.rawValue ?? "core",
-            "items": planned.items.map { "- `\($0)`: \(texts[$0] ?? $0)" }.joined(separator: "\n"),
+            "items": Self.items(of: planned, syllabus),
             "before": index == 0 ? "none. This is the first lesson." : all[..<index].map(\.title).joined(separator: " · "),
             "after": index + 1 < all.count ? all[index + 1].title : "none. This is the last one.",
             "notes": Self.text(notes, for: planned.id),
@@ -138,6 +139,11 @@ extension Steps {
             lesson["sources"] = (lesson["sources"] as? [[String: Any]])?.map { source in source.filter { $0.key != "checked" } }
             return String(decoding: try JSONSerialization.data(withJSONObject: lesson, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
         }
+    }
+
+    private static func items(of lesson: PlannedLesson, _ syllabus: Syllabus) -> String {
+        let texts = Dictionary(syllabus.items.map { ($0.id, $0.text) }, uniquingKeysWith: { first, _ in first })
+        return lesson.items.map { "- `\($0)`: \(texts[$0] ?? $0)" }.joined(separator: "\n")
     }
 
     private static func text(_ notes: SourceNotes, for lesson: String) -> String {
@@ -159,7 +165,7 @@ extension Steps {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let task = try Prompt.load("factcheck", [
             "today": today, "topic": syllabus.title, "lesson": String(decoding: encoder.encode(outcome.lesson), as: UTF8.self), "notes": Self.text(notes, for: planned.id),
-            "request": request.map { "\n# A problem with the last version\n\nMake sure this is solved now: \($0)" } ?? "",
+            "items": Self.items(of: planned, syllabus), "request": request.map { "\n# A problem with the last version\n\nMake sure this is solved now: \($0)" } ?? "",
         ])
         let (checked, faults) = try await repairing(nil as LessonOutcome?, issues: { issues($0.lesson, planned, notes, claims: $0.claims) }) { last, faults in
             if let last {
@@ -167,9 +173,12 @@ extension Steps {
                 return try read(try await askForData("check", about: planned.id, models.writing, .lessonChanges, prompt, usesWeb: false, costLimit: 3), last, planned, notes, old: outcome.lesson)
             }
             let data = try await askForData("check", about: planned.id, models.writing, .factcheck, task, usesWeb: true, costLimit: 5)
-            guard let claims = try? JSONDecoder().decode(CheckAnswer.self, from: data).claims else { throw ClaudeProblem.noValidAnswer }
+            guard let answer = try? JSONDecoder().decode(CheckAnswer.self, from: data) else { throw ClaudeProblem.noValidAnswer }
             var result = try read(data, outcome, planned, notes, old: outcome.lesson)
-            result.claims = claims
+            result.claims = answer.claims
+            let judged = Dictionary(answer.items.map { ($0.item, $0) }, uniquingKeysWith: { first, _ in first })
+            result.covers = planned.items.filter { judged[$0]?.taught == true }
+            result.missing = planned.items.filter { judged[$0]?.taught != true }.reduce(into: [:]) { $0[$1] = judged[$1]?.missing ?? "The fact check did not say." }
             return result
         }
         return finished(checked, faults)
@@ -181,7 +190,7 @@ extension Steps {
         guard var answer = try? LessonAnswer(reading: data, base: last?.lesson, id: planned.id, notes: notes, today: today) else { throw ClaudeProblem.noValidAnswer }
         if let old { answer.lesson.keepIDs(of: old) }
         return LessonOutcome(
-            lesson: answer.lesson, covers: answer.covers.map { covers in planned.items.filter(covers.contains) } ?? last?.covers ?? [],
+            lesson: answer.lesson, covers: answer.covers.map { covers in planned.items.filter(covers.contains) } ?? last?.covers ?? [], missing: last?.missing ?? [:],
             wishes: answer.wishes ?? last?.wishes ?? [], claims: last?.claims ?? [], faults: [])
     }
 

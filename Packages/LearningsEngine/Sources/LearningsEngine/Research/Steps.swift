@@ -28,9 +28,10 @@ public struct Steps: Sendable {
     var images = CommonsImages()
     /// A lesson that shows the standard, when it should not be the hand-written one.
     public var example: String?
+    private var now: @Sendable () -> Date
 
-    public init(claude: any ClaudeRunning, models: Models, store: JobStore, today: String, onUsage: @escaping @Sendable (UsageWindows) -> Void = { _ in }) {
-        (self.claude, self.models, self.store, self.today, self.onUsage) = (claude, models, store, today, onUsage)
+    public init(claude: any ClaudeRunning, models: Models, store: JobStore, today: String, now: @escaping @Sendable () -> Date = { .now }, onUsage: @escaping @Sendable (UsageWindows) -> Void = { _ in }) {
+        (self.claude, self.models, self.store, self.today, self.now, self.onUsage) = (claude, models, store, today, now, onUsage)
     }
 
     /// The first try and two repairs.
@@ -81,6 +82,18 @@ public struct Steps: Sendable {
         init(_ syllabus: Syllabus) { (sources, items) = (syllabus.sources, syllabus.items) }
     }
 
+    // MARK: Usage
+
+    static let usageStep = "usage"
+
+    /// The smallest possible question. Its answer comes with the allowance used so far.
+    func readUsage() async throws {
+        let request = ClaudeRequest(
+            step: Self.usageStep, subject: "", model: "haiku", system: "Answer at once.", prompt: "Say that it is ok.",
+            schema: #"{"type":"object","additionalProperties":false,"required":["ok"],"properties":{"ok":{"type":"boolean"}}}"#, usesWeb: false, costLimit: 0.05)
+        _ = try await run(request)
+    }
+
     // MARK: Asking
 
     static let wholeAnswer = "Fix them and send the whole answer again. Change nothing that doesn't need it."
@@ -127,12 +140,16 @@ public struct Steps: Sendable {
     ) async throws -> Data {
         let request = ClaudeRequest(
             step: step, subject: subject, model: model, system: try Prompt.load("system"), prompt: prompt, schema: try format.schema, usesWeb: usesWeb, costLimit: costLimit)
-        let start = Date.now, first = FirstUsage()
+        return try await run(request)
+    }
+
+    private func run(_ request: ClaudeRequest) async throws -> Data {
+        let start = now(), first = FirstUsage()
         let reply = try await claude.run(request) { usage in
             first.value.withLock { $0 = $0 ?? usage }
             onUsage(usage)
         }
-        try store.append(RunRecord(at: start, step: step, subject: subject, model: model, cost: reply.cost, seconds: reply.seconds, usage: first.value.withLock(\.self)))
+        try store.append(RunRecord(at: start, step: request.step, subject: request.subject, model: request.model, cost: reply.cost, seconds: reply.seconds, usage: first.value.withLock(\.self)))
         return reply.answer
     }
 }

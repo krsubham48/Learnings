@@ -40,7 +40,7 @@ public struct RunRecord: Codable, Equatable, Sendable {
 }
 
 /// What the rest of a topic will need, judged from its first lesson.
-public struct TopicEstimate: Equatable, Sendable {
+public struct TopicEstimate: Codable, Equatable, Sendable {
     public var lessons: Int
     /// Share of one week's allowance; 1.5 is a week and a half. Nil when it couldn't be measured.
     public var weeklyShare: ClosedRange<Double>?

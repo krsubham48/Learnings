@@ -7,7 +7,7 @@ public enum Phase: String, Codable, CaseIterable, Sendable {
     case review
     /// One lesson, to judge quality and cost before the rest.
     case pilot, pilotReview
-    /// All other lessons, then the search for gaps.
+    /// All other lessons, then what the gap check found missing.
     case writing
     case finished
 }
@@ -22,9 +22,14 @@ public struct LessonWork: Codable, Equatable, Sendable {
     public var note: String?
     /// A problem to solve in the next version: reported by the person or found by the gap check.
     public var request: String?
+    /// The person reported it.
+    public var isReported: Bool?
+    /// Checklist items the lesson really teaches, and what is missing for the others, as the fact check judged.
+    public var taught: [String]?
+    public var missing: [String: String]?
 
-    public init(step: LessonStep, note: String? = nil, request: String? = nil) {
-        (self.step, self.note, self.request) = (step, note, request)
+    public init(step: LessonStep, note: String? = nil, request: String? = nil, isReported: Bool? = nil, taught: [String]? = nil, missing: [String: String]? = nil) {
+        (self.step, self.note, self.request, self.isReported, self.taught, self.missing) = (step, note, request, isReported, taught, missing)
     }
 }
 
@@ -56,7 +61,6 @@ public enum ResearchTask: Hashable, Sendable {
     /// Facts for a module's lessons that have none yet.
     case sources(String)
     case write(String), check(String)
-    case gaps
 }
 
 extension Syllabus {
@@ -66,8 +70,6 @@ extension Syllabus {
 }
 
 public enum Planner {
-    static let gapRounds = 2
-
     /// What to start now, most important first. `slots` is how many runs may go on at once.
     public static func next(_ job: ResearchJob, _ syllabus: Syllabus?, running: Set<ResearchTask>, slots: Int) -> [ResearchTask] {
         guard !job.isPaused else { return [] }
@@ -100,9 +102,7 @@ public enum Planner {
         default: [PlannedLesson]()
         }
         var seen: Set<ResearchTask> = []
-        let tasks = (asked + drafted + rest).compactMap(task).filter { seen.insert($0).inserted }
-        if tasks.isEmpty, running.isEmpty, job.phase == .writing, job.gapRounds < gapRounds { return [.gaps] }
-        return tasks
+        return (asked + drafted + rest).compactMap(task).filter { seen.insert($0).inserted }
     }
 }
 

@@ -2,7 +2,8 @@
  "type": "object",
  "additionalProperties": false,
  "required": [
-  "claims"
+  "claims",
+  "items"
  ],
  "properties": {
   "claims": {
@@ -33,6 +34,32 @@
      "note": {
       "type": "string",
       "description": "what was wrong"
+     }
+    }
+   }
+  },
+  "items": {
+   "type": "array",
+   "description": "every item the lesson must teach, once",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "item",
+     "taught"
+    ],
+    "properties": {
+     "item": {
+      "type": "string",
+      "description": "its id"
+     },
+     "taught": {
+      "type": "boolean",
+      "description": "true only when someone who read the lesson could explain or do it"
+     },
+     "missing": {
+      "type": "string",
+      "description": "what is missing, in one sentence"
      }
     }
    }

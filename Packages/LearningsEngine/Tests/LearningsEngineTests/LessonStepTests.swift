@@ -28,6 +28,7 @@ import Testing
     static func changes(_ parts: [String: Any], claims: [[String: Any]]? = nil) -> String {
         var answer: [String: Any] = claims == nil || !parts.isEmpty ? ["lesson": parts] : [:]
         answer["claims"] = claims
+        if claims != nil { answer["items"] = [["item": "layers", "taught": true], ["item": "writable", "taught": false, "missing": "How to see it"]] }
         return String(decoding: try! JSONSerialization.data(withJSONObject: answer), as: UTF8.self)
     }
 
@@ -137,14 +138,15 @@ import Testing
     ] }
 
     func check(_ claude: FakeClaude, lesson: Lesson? = nil) async throws -> LessonOutcome {
-        let outcome = LessonOutcome(lesson: try lesson ?? Self.original(), covers: ["layers"], wishes: ["A map"], claims: [], faults: [])
+        let outcome = LessonOutcome(lesson: try lesson ?? Self.original(), covers: ["layers", "writable"], wishes: ["A map"], claims: [], faults: [])
         return try await steps(claude).check(outcome, lesson: Self.planned, in: Self.syllabus, notes: Self.notes(), request: nil)
     }
 
     @Test func nothingToCorrectChangesNothing() async throws {
         let claude = FakeClaude([.json(Self.changes([:], claims: Self.claims))])
         let outcome = try await check(claude)
-        #expect(try outcome.lesson == Self.original() && outcome.claims.map(\.verdict) == [.supported, .removed] && outcome.wishes == ["A map"] && outcome.covers == ["layers"])
+        #expect(try outcome.lesson == Self.original() && outcome.claims.map(\.verdict) == [.supported, .removed] && outcome.wishes == ["A map"])
+        #expect(outcome.covers == ["layers"] && outcome.missing == ["writable": "How to see it"])
         #expect(claude.asked[0].usesWeb && claude.asked[0].step == "check" && claude.asked[0].prompt.contains("writable layer"))
     }
 

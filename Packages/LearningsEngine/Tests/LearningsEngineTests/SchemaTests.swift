@@ -95,7 +95,7 @@ func object(_ text: String) -> [String: Any] { try! JSONSerialization.jsonObject
     @Test func changesMayBePartial() throws {
         for format in [AnswerFormat.lessonChanges, .factcheck] {
             let schema = object(try format.schema)
-            func answer(_ lesson: String) -> [String: Any] { object(#"{"claims":[],"lesson":\#(lesson)}"#).filter { format == .factcheck || $0.key != "claims" } }
+            func answer(_ lesson: String) -> [String: Any] { object(#"{"claims":[],"items":[],"lesson":\#(lesson)}"#).filter { format == .factcheck || $0.key == "lesson" } }
             #expect(fault(answer(#"{"why":[{"id":"a","type":"paragraph","text":"T"}]}"#), schema, schema) == nil)
             #expect(fault(answer(#"{"why":[{"id":"a","type":"paragraph"}]}"#), schema, schema) != nil)
         }
@@ -112,8 +112,7 @@ func object(_ text: String) -> [String: Any] { try! JSONSerialization.jsonObject
             (.arrange, #"{"modules":[{"id":"m","title":"M","level":"core","lessons":[\#(lesson)]}]}"#, { _ = try JSONDecoder().decode(ArrangeAnswer.self, from: $0) }),
             (.sources, #"{"sources":[{"id":"s","title":"D","url":"https://d.example","kind":"book","version":"2"}],"facts":[{"lesson":"a","text":"F","source":"s","quote":"Q"}],"images":[{"lesson":"a","commonsFile":"File:X.svg","why":"W"}],"videos":[{"lesson":"a","url":"https://v.example","title":"V","why":"W","startMinute":3}],"notFound":["x"]}"#,
              { _ = try JSONDecoder().decode(SourceNotes.self, from: $0) }),
-            (.factcheck, #"{"claims":[{"text":"C","verdict":"corrected","source":"https://d.example","note":"N"}]}"#, { _ = try JSONDecoder().decode(CheckAnswer.self, from: $0) }),
-            (.gaps, #"{"items":[{"item":"i","covered":false,"missing":"M","newLesson":\#(lesson),"module":"m"}]}"#, { _ = try JSONDecoder().decode(GapAnswer.self, from: $0) }),
+            (.factcheck, #"{"claims":[{"text":"C","verdict":"corrected","source":"https://d.example","note":"N"}],"items":[{"item":"i","taught":false,"missing":"M"}]}"#, { _ = try JSONDecoder().decode(CheckAnswer.self, from: $0) }),
         ]
         for (format, text, decode) in examples {
             let schema = object(try format.schema)

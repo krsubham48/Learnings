@@ -2,7 +2,7 @@ import Foundation
 
 /// The shape each step's answer must have, as JSON Schema. Parts used by several are in `definitions.json`.
 enum AnswerFormat: String, CaseIterable {
-    case collect = "syllabus-collect", arrange = "syllabus-arrange", sources, lesson, factcheck, gaps
+    case collect = "syllabus-collect", arrange = "syllabus-arrange", sources, lesson, factcheck
     /// Only the parts of a lesson that change.
     case lessonChanges = "lesson-changes"
 

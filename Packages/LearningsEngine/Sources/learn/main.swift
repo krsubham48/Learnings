@@ -23,9 +23,9 @@ let title = arguments[1], id = title.safeID()
 let store = JobStore(folder: support.appending(path: "Topics/\(id)/research"))
 let claude = ClaudeCLI(executable: program, workFolder: FileManager.default.temporaryDirectory, privateWords: await ClaudeCLI.privateWords(executable: program))
 let today = Date.now.formatted(.iso8601.year().month().day())
-let steps = Steps(claude: claude, models: Models(), store: store, today: today) { usage in
+let steps = Steps(claude: claude, models: Models(), store: store, today: today, onUsage: { usage in
     print("allowance used: 5-hour \(usage.fiveHour?.used ?? -1), week \(usage.weekly?.used ?? -1)")
-}
+})
 setvbuf(stdout, nil, _IOLBF, 0)
 do {
     var job = try store.loadJob() ?? ResearchJob(topic: id, title: title, focus: "")

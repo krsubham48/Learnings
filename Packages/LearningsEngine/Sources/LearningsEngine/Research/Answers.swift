@@ -63,20 +63,6 @@ public struct Claim: Codable, Equatable, Sendable {
     public var note: String?
 }
 
-struct GapAnswer: Codable, Equatable, Sendable {
-    var items: [GapFinding]
-}
-
-public struct GapFinding: Codable, Equatable, Sendable {
-    public var item: String
-    public var covered: Bool
-    public var missing: String?
-    /// The lesson to extend, or a new one and the module it belongs to.
-    public var lesson: String?
-    public var newLesson: PlannedLesson?
-    public var module: String?
-}
-
 struct CollectAnswer: Decodable {
     var title: String
     var summary: String
@@ -90,7 +76,13 @@ struct ArrangeAnswer: Decodable {
 
 /// The corrected lesson is read on its own, because parts of it are filled in by us first.
 struct CheckAnswer: Decodable {
+    struct Item: Decodable {
+        var item: String
+        var taught: Bool
+        var missing: String?
+    }
     var claims: [Claim]
+    var items: [Item]
 }
 
 /// A lesson from Claude, completed with what it isn't asked for because it would only be guessing.

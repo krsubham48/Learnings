@@ -1,0 +1,385 @@
+import Foundation
+import LearningsCore
+
+public struct EngineSettings: Codable, Equatable, Sendable {
+    public var limits = UsageLimits()
+    public var models = Models()
+    /// From 1 to 3.
+    public var runsAtOnce = 2
+    /// Where `claude` is, when it isn't in a usual place.
+    public var claude: URL?
+    public init() {}
+}
+
+/// The clock, so that tests don't have to wait for it.
+public struct EngineTime: Sendable {
+    public var now: @Sendable () -> Date
+    public var sleep: @Sendable (Duration) async throws -> Void
+
+    public init(now: @escaping @Sendable () -> Date, sleep: @escaping @Sendable (Duration) async throws -> Void) {
+        (self.now, self.sleep) = (now, sleep)
+    }
+
+    /// Goes on counting while the Mac sleeps.
+    public static let real = EngineTime(now: { .now }, sleep: { try await ContinuousClock().sleep(for: $0) })
+}
+
+public enum Waiting: Equatable, Sendable {
+    case usage(until: Date, reason: String)
+    case retry(at: Date, reason: String)
+    /// Only the person can solve this. Says what to do.
+    case needsYou(String)
+}
+
+/// Everything a screen needs to show about one topic's research.
+public struct ResearchSnapshot: Equatable, Sendable {
+    public var job: ResearchJob
+    public var syllabus: Syllabus?
+    public var running: [ResearchTask] = []
+    public var usage: UsageWindows?
+    public var estimate: TopicEstimate?
+    public var waiting: Waiting?
+}
+
+/// Researches one topic, from the name to the last lesson. Everything it knows is on disk, so it can stop at any moment.
+public actor Researcher {
+    public nonisolated let snapshots: AsyncStream<ResearchSnapshot>
+    private let publish: AsyncStream<ResearchSnapshot>.Continuation
+    private let topicFolder: URL
+    private let store: JobStore
+    private let claude: any ClaudeRunning
+    private let time: EngineTime
+    private var settings: EngineSettings
+
+    private var job: ResearchJob?
+    private var syllabus: Syllabus?
+    private var estimate: TopicEstimate?
+    private var usage: UsageWindows?
+    private var waiting: Waiting?
+    private var running: [ResearchTask: Task<Void, Never>] = [:]
+    private var probe: Task<Void, Never>?
+    private var alarm: Task<Void, Never>?
+    private var busyCount = 0
+    private var isStopped = false
+
+    public init(topicFolder: URL, claude: any ClaudeRunning, settings: EngineSettings, time: EngineTime = .real) {
+        (self.topicFolder, self.claude, self.settings, self.time) = (topicFolder, claude, settings, time)
+        store = JobStore(folder: topicFolder.appending(path: "research"))
+        (snapshots, publish) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+    }
+
+    // MARK: What the person can do
+
+    public func start(title: String, focus: String) {
+        guard job == nil else { return }
+        load()
+        guard job == nil, waiting == nil else { return advance() }
+        save { $0 = ResearchJob(topic: topicFolder.lastPathComponent, title: title, focus: focus) }
+        advance()
+    }
+
+    /// Reads what is on disk, without starting anything.
+    public func load() {
+        guard job == nil else { return }
+        do {
+            job = try store.loadJob()
+            syllabus = try store.load(Syllabus.self, "syllabus")
+            estimate = try store.load(TopicEstimate.self, "estimate")
+        } catch {
+            waiting = .needsYou("The saved research can't be read: \(plainDescription(of: error))")
+        }
+        show()
+    }
+
+    /// Starts, goes on after a pause, or tries again after a problem.
+    public func resume() {
+        load()
+        guard job != nil else { return }
+        (waiting, busyCount) = (nil, 0)
+        alarm?.cancel()
+        save { $0.isPaused = false }
+        advance()
+    }
+
+    /// Runs that are going on may finish, because their cost is already paid.
+    public func pause() {
+        save { $0.isPaused = true }
+        show()
+    }
+
+    public func approve(_ edited: Syllabus) {
+        guard job?.phase == .review else { return }
+        syllabus = edited
+        keep {
+            try store.save(edited, as: "syllabus")
+            try publishTopic()
+        }
+        save { $0.phase = .pilot }
+        advance()
+    }
+
+    public func continueAfterPilot() {
+        guard job?.phase == .pilotReview else { return }
+        save { $0.phase = .writing }
+        advance()
+    }
+
+    /// Looks the lesson's facts up again and corrects it. The present version stays until the new one is checked.
+    public func report(_ problem: String, lesson: String) {
+        save { job in
+            let old = job.lessons[lesson]
+            job.lessons[lesson] = LessonWork(step: .waiting, request: problem, isReported: true, taught: old?.taught, missing: old?.missing)
+            job.researched.remove(lesson)
+        }
+        advance()
+    }
+
+    /// Gives a lesson that failed a new chance, from its facts on.
+    public func retry(lesson: String) {
+        save { job in
+            guard job.step(lesson) == .needsAttention else { return }
+            job.lessons[lesson] = LessonWork(step: .waiting)
+            job.researched.remove(lesson)
+        }
+        advance()
+    }
+
+    public func change(_ settings: EngineSettings) {
+        self.settings = settings
+        if case .usage = waiting { waiting = nil }
+        advance()
+    }
+
+    /// For quitting. What is going on is lost, what is finished stays.
+    public func stop() {
+        isStopped = true
+        alarm?.cancel()
+        probe?.cancel()
+        running.values.forEach { $0.cancel() }
+        publish.finish()
+    }
+
+    // MARK: What comes next
+
+    private func advance() {
+        defer { show() }
+        guard !isStopped, let job, waiting == nil, probe == nil else { return }
+        let next = Planner.next(job, syllabus, running: Set(running.keys), slots: settings.runsAtOnce)
+        if next.isEmpty { return running.isEmpty && !job.isPaused ? finishPhase() : () }
+
+        if running.isEmpty, usage.map({ time.now().timeIntervalSince($0.at) > 600 }) ?? true { return readUsage() }
+        if case .wait(let until, let reason) = UsageGuard.decide(usage, limits: settings.limits, now: time.now()) {
+            return wait(.usage(until: until, reason: reason), until: until.addingTimeInterval(60))
+        }
+        for task in next { start(task) }
+    }
+
+    private func start(_ task: ResearchTask) {
+        running[task] = Task {
+            var problem: (any Error)?
+            do { try await perform(task) } catch { problem = error }
+            finished(task, problem)
+        }
+    }
+
+    private func finished(_ task: ResearchTask, _ problem: (any Error)?) {
+        running[task] = nil
+        if let problem { handle(problem, in: task) } else { busyCount = 0 }
+        advance()
+    }
+
+    /// A tiny run, because only an answer from Claude says how much of the allowance is used.
+    private func readUsage(then done: (@Sendable () async -> Void)? = nil) {
+        probe = Task {
+            do { try await steps().readUsage() } catch { handle(error, in: nil) }
+            probe = nil
+            // Usage that stays unknown must not stop the work.
+            if usage == nil { usage = UsageWindows(fiveHour: nil, weekly: nil, at: time.now()) } else { usage?.at = time.now() }
+            await done?()
+            advance()
+        }
+    }
+
+    private func finishPhase() {
+        guard let job, var course = syllabus else { return }
+        switch job.phase {
+        case .pilot: readUsage { [weak self] in await self?.finishPilot() }
+        case .writing:
+            var next = job
+            if next.closeGaps(in: &course) {
+                syllabus = course
+                keep {
+                    try store.save(course, as: "syllabus")
+                    try publishTopic()
+                }
+                save { $0 = next }
+                advance()
+            } else {
+                save { $0.phase = .finished }
+            }
+        case .collecting, .arranging, .review, .pilotReview, .finished: break
+        }
+    }
+
+    private func finishPilot() {
+        guard let syllabus, let pilot = syllabus.pilot, let module = syllabus.modules.first(where: { $0.lessons.contains(pilot) }) else { return }
+        let runs = store.runs().filter { [pilot.id, module.id].contains($0.subject) || $0.step == Steps.usageStep }
+        estimate = TopicEstimate.make(pilot: runs, lessonsLeft: syllabus.lessons.count - 1, modulesLeft: syllabus.modules.count - 1, runsAtOnce: settings.runsAtOnce)
+        keep { if let estimate { try store.save(estimate, as: "estimate") } }
+        save { $0.phase = .pilotReview }
+    }
+
+    // MARK: Trouble
+
+    private func handle(_ problem: any Error, in task: ResearchTask?) {
+        switch problem {
+        case is CancellationError, ClaudeProblem.stopped: break
+        case ClaudeProblem.limitReached(let until):
+            let until = until ?? time.now().addingTimeInterval(3600)
+            wait(.usage(until: until, reason: "Your Claude allowance is used up."), until: until.addingTimeInterval(60))
+        case ClaudeProblem.busy(let reason):
+            let minutes = [1.0, 5, 15]
+            guard waiting == nil else { break }
+            guard busyCount < minutes.count else { return waiting = .needsYou("Claude can't be reached. \(reason)") }
+            let at = time.now().addingTimeInterval(minutes[busyCount] * 60)
+            busyCount += 1
+            wait(.retry(at: at, reason: reason), until: at)
+        case ClaudeProblem.signedOut:
+            waiting = .needsYou("Claude is signed out. Open Terminal, run `claude`, sign in, and then try again.")
+        case ClaudeProblem.notInstalled:
+            waiting = .needsYou("Claude Code wasn't found on this Mac. Install it, or choose where it is in Settings.")
+        case ClaudeProblem.unknownModel(let model):
+            waiting = .needsYou("Claude doesn't know the model “\(model)”. Choose another one in Settings.")
+        case ClaudeProblem.unreadable(let version, let detail):
+            waiting = .needsYou("This version of Claude Code (\(version)) answers in a way Learnings doesn't understand. \(detail)")
+        case ClaudeProblem.noValidAnswer, ClaudeProblem.tooExpensive:
+            fail(task, problem as? ClaudeProblem == .tooExpensive ? "It needed far more work than expected and was stopped." : "Claude gave no usable answer, three times.")
+        case let problem as StepProblem:
+            let faults = problem.issues.prefix(5).map { "• \($0.path): \($0.message)" }.joined(separator: "\n")
+            waiting = .needsYou("The syllabus still has \(problem.issues.count) faults after three tries. Trying again goes on from here.\n\(faults)")
+        default:
+            waiting = .needsYou("The research couldn't be saved: \(problem.localizedDescription)")
+        }
+    }
+
+    /// One lesson, or the lessons of one module, can't be made. The others go on.
+    private func fail(_ task: ResearchTask?, _ reason: String) {
+        func mark(_ lessons: [String], _ note: String) { save { job in for id in lessons { job.lessons[id] = LessonWork(step: .needsAttention, note: note, taught: job.lessons[id]?.taught) } } }
+        switch task {
+        case .write(let id), .check(let id): mark([id], reason)
+        case .sources(let id):
+            mark(syllabus?.modules.first { $0.id == id }?.lessons.map(\.id).filter { job?.step($0) == .waiting && job?.researched.contains($0) == false } ?? [], "No facts could be gathered for it. \(reason)")
+        case .collect, .arrange: waiting = .needsYou("The syllabus couldn't be made. \(reason)")
+        case nil: break
+        }
+    }
+
+    private func wait(_ reason: Waiting, until date: Date) {
+        waiting = reason
+        alarm?.cancel()
+        alarm = Task {
+            guard (try? await time.sleep(.seconds(max(0, date.timeIntervalSince(time.now()))))) != nil, waiting == reason else { return }
+            waiting = nil
+            advance()
+        }
+    }
+
+    // MARK: The work
+
+    private func steps() -> Steps {
+        let today = time.now().formatted(.iso8601.year().month().day())
+        return Steps(claude: claude, models: settings.models, store: store, today: today, now: time.now) { [weak self] usage in
+            Task { await self?.took(usage) }
+        }
+    }
+
+    private func took(_ usage: UsageWindows) {
+        self.usage = usage
+        self.usage?.at = time.now()
+        show()
+    }
+
+    private func perform(_ task: ResearchTask) async throws {
+        guard let job else { return }
+        let steps = steps()
+        switch task {
+        case .collect:
+            _ = try await steps.collect(topic: job.title, focus: job.focus)
+            save { $0.phase = .arranging }
+        case .arrange:
+            let collected = try await steps.collect(topic: job.title, focus: job.focus)
+            let result = try await steps.arrange(collected, focus: job.focus)
+            try store.save(result, as: "syllabus")
+            syllabus = result
+            save { $0.phase = .review }
+        case .sources(let id):
+            guard let syllabus, let module = syllabus.modules.first(where: { $0.id == id }) else { return }
+            let lessons = module.lessons.map(\.id).filter { !job.researched.contains($0) && job.step($0) == .waiting }
+            let known = try store.load(SourceNotes.self, "notes-\(id)")
+            let notes = try await steps.sources(module: module, lessons: lessons, in: syllabus, known: known, requests: job.lessons.compactMapValues(\.request))
+            try store.save(notes, as: "notes-\(id)")
+            save { $0.researched.formUnion(lessons) }
+        case .write(let id):
+            guard let (syllabus, lesson, notes) = try material(id) else { return }
+            let draft = try await steps.write(lesson, in: syllabus, notes: notes, previous: current(id), request: job.lessons[id]?.request)
+            try store.save(draft, as: "draft-\(id)")
+            save { $0.lessons[id, default: LessonWork(step: .waiting)].step = .drafted }
+        case .check(let id):
+            guard let (syllabus, lesson, notes) = try material(id) else { return }
+            guard let draft = try store.load(LessonOutcome.self, "draft-\(id)") else { return save { $0.lessons[id]?.step = .waiting } }
+            try accept(await steps.check(draft, lesson: lesson, in: syllabus, notes: notes, request: job.lessons[id]?.request), lesson: id)
+        }
+    }
+
+    private func material(_ id: String) throws -> (Syllabus, PlannedLesson, SourceNotes)? {
+        guard let syllabus, let module = syllabus.modules.first(where: { $0.lessons.contains { $0.id == id } }), let lesson = module.lessons.first(where: { $0.id == id }) else { return nil }
+        return (syllabus, lesson, try store.load(SourceNotes.self, "notes-\(module.id)") ?? SourceNotes(sources: [], facts: [], images: [], videos: [], notFound: []))
+    }
+
+    /// The version people read now, when it is a good one.
+    private func current(_ id: String) -> Lesson? {
+        guard let loaded = TopicLibrary(roots: []).load(folder: topicFolder), loaded.attention[id] == nil, case .ready(let lesson) = loaded.lessons[id] else { return nil }
+        return lesson
+    }
+
+    private func accept(_ result: LessonOutcome, lesson id: String) throws {
+        let old = job?.lessons[id], isGood = result.faults.isEmpty
+        let faults = result.faults.prefix(5).joined(separator: "\n")
+        if !isGood, current(id) != nil {
+            // A rewrite never makes a good lesson worse. A gap it could not close shows on Coverage.
+            return save { job in
+                job.lessons[id] = old?.isReported == true
+                    ? LessonWork(step: .needsAttention, note: "The new version still had faults, so the old version stays.\n\(faults)", taught: old?.taught, missing: old?.missing)
+                    : LessonWork(step: .done, taught: old?.taught, missing: result.missing.merging(old?.missing ?? [:]) { $1 })
+            }
+        }
+        try store.save(result, as: "result-\(id)")
+        try JobStore(folder: topicFolder.appending(path: "lessons")).save(result.lesson, as: id)
+        save { $0.lessons[id] = LessonWork(step: isGood ? .done : .needsAttention, note: isGood ? nil : faults, taught: result.covers, missing: result.missing) }
+    }
+
+    // MARK: Disk
+
+    private func publishTopic() throws {
+        guard let syllabus else { return }
+        try JobStore(folder: topicFolder).save(syllabus.topic(id: topicFolder.lastPathComponent), as: "topic")
+    }
+
+    private func save(_ change: (inout ResearchJob) -> Void) {
+        var changed = job ?? ResearchJob(topic: topicFolder.lastPathComponent, title: "", focus: "")
+        change(&changed)
+        job = changed
+        keep { try store.save(changed, as: "job") }
+    }
+
+    /// Work that can't be saved would be paid for twice, so the research stops there.
+    private func keep(_ write: () throws -> Void) {
+        do { try write() } catch { waiting = .needsYou("The research couldn't be saved: \(error.localizedDescription)") }
+    }
+
+    private func show() {
+        guard !isStopped, let job = job ?? (waiting == nil ? nil : ResearchJob(topic: topicFolder.lastPathComponent, title: topicFolder.lastPathComponent, focus: "")) else { return }
+        publish.yield(ResearchSnapshot(
+            job: job, syllabus: syllabus, running: running.keys.sorted { "\($0)" < "\($1)" }, usage: usage, estimate: estimate, waiting: waiting))
+    }
+}

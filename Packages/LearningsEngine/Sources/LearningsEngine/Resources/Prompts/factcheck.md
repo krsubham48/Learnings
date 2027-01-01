@@ -6,6 +6,10 @@ Today is {{today}}. Check a lesson of a course on **{{topic}}** before an engine
 {{lesson}}
 ```
 
+It must teach all of this:
+
+{{items}}
+
 # What it was written from
 
 {{notes}}
@@ -17,6 +21,8 @@ Today is {{today}}. Check a lesson of a course on **{{topic}}** before an engine
 2. Go through every statement that can be true or false: definitions, mechanisms, numbers, defaults, versions, commands, options, outputs, error messages, labels and arrows in the visuals, right and wrong quiz options, cards. Think through what each command really prints, and whether each picture is true at every step.
 3. For each one: **supported**, when a source says so; **corrected**, when it was wrong or outdated and you fixed it; **removed**, when nothing supports it. Name the address that settles it. Search further only for claims the sources don't settle.
 4. Look for what misleads without being false: a missing condition, something true only on one system, advice that is outdated or unsafe, a quiz question with two right answers.
+
+5. For each thing it must teach, decide whether someone who read only this lesson could now explain or do it. Being mentioned is not being taught. Say in one sentence what is missing. Don't add it yourself.
 
 List all claims you checked, the important ones first. Small ones may be grouped.
 

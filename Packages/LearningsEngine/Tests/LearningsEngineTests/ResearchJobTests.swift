@@ -32,8 +32,6 @@ func smallSyllabus() -> Syllabus {
         Planner.next(job, syllabus, running: running, slots: slots)
     }
 
-    static let allDone: [String: LessonStep] = ["a1": .done, "a2": .done, "b1": .done, "b2": .needsAttention]
-
     @Test func syllabusComesFirst() {
         #expect(Planner.next(job(.collecting), nil, running: [], slots: 2) == [.collect])
         #expect(Planner.next(job(.arranging), nil, running: [], slots: 2) == [.arrange])
@@ -82,18 +80,8 @@ func smallSyllabus() -> Syllabus {
         #expect(next(job(.writing), running: [.write("a2"), .write("b1")], slots: 1) == [], "fewer slots than runs must not crash")
     }
 
-    @Test func gapsOnlyWhenEveryLessonIsDoneOrNeedsAttention() {
-        #expect(next(job(.writing, Self.allDone)) == [.gaps])
-        #expect(next(job(.writing, Self.allDone), running: [.check("b1")]) == [])
-        #expect(next(job(.writing, Self.allDone.merging(["b1": .drafted]) { $1 })) == [.check("b1")])
-    }
-
-    @Test func atMostTwoGapRounds() {
-        var job = job(.writing, Self.allDone)
-        job.gapRounds = 1
-        #expect(next(job) == [.gaps])
-        job.gapRounds = 2
-        #expect(next(job) == [])
+    @Test func nothingIsLeftWhenEveryLessonIsDoneOrNeedsAttention() {
+        #expect(next(job(.writing, ["a1": .done, "a2": .done, "b1": .done, "b2": .needsAttention])) == [])
     }
 
     @Test(arguments: [Phase.pilotReview, .writing, .finished]) func aReportedProblemJumpsTheQueue(phase: Phase) {
