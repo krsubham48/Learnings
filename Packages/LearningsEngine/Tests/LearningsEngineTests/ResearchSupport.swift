@@ -121,14 +121,19 @@ final class Lab {
     var topic: LoadedTopic? { TopicLibrary(roots: []).load(folder: folder) }
     func isReady(_ lesson: String) -> Bool { if case .ready = topic?.lessons[lesson] { true } else { false } }
 
-    /// Waits for a state, at most ten seconds.
+    /// Waits for a state. Gives up when nothing has happened for ten seconds, so a busy computer may take its time.
     @discardableResult func wait(at place: SourceLocation = #_sourceLocation, _ condition: (ResearchSnapshot) -> Bool) async -> ResearchSnapshot? {
-        let limit = Task { [researcher] in
-            try await Task.sleep(for: .seconds(10))
-            await researcher.stop()
+        func giveUpLater() -> Task<Void, any Error> {
+            Task { [researcher] in
+                try await Task.sleep(for: .seconds(10))
+                await researcher.stop()
+            }
         }
+        var limit = giveUpLater()
         defer { limit.cancel() }
         while let next = await snapshots.next() {
+            limit.cancel()
+            limit = giveUpLater()
             latest = next
             if condition(next) { return next }
         }

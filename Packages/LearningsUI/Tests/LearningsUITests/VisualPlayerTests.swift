@@ -36,6 +36,8 @@ let forever: @Sendable (Duration) async throws -> Void = { _ in try await Task.s
     func player(_ sleep: @escaping @Sendable (Duration) async throws -> Void, narrationOn: Bool = false) -> VisualPlayerModel {
         let model = VisualPlayerModel(visual: Self.scene, narrator: narrator, sleep: sleep)
         model.narrationOn = narrationOn
+        // Switching narration off for the test also counts as a stop.
+        narrator.stopCount = 0
         return model
     }
 
@@ -94,6 +96,11 @@ let forever: @Sendable (Duration) async throws -> Void = { _ in try await Task.s
     }
 
     @Test func stoppingAnIdlePlayerLeavesOthersTalking() {
+        // Whatever the last lesson, or a test running at the same time, left behind.
+        let before = NarrationSetting()
+        let wasOn = before.isOn
+        before.isOn = true
+        defer { before.isOn = wasOn }
         player(instantly).stop()
         #expect(narrator.stopCount == 0)
     }
