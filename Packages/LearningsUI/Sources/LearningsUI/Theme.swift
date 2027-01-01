@@ -40,7 +40,7 @@ extension PlatformColor {
 extension Color {
     public static var page: Color { Shade.page.color }
     public static var appAccent: Color { Shade.accent.color }
-    static var surface: Color { Shade.surface.color }
+    public static var surface: Color { Shade.surface.color }
     static var hairline: Color { Shade.hairline.color }
 }
 

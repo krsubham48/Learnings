@@ -22,7 +22,7 @@ private final class Here {}
     static var recorded: URL { Bundle(for: Here.self).url(forResource: "Recorded", withExtension: nil)! }
 
     func wait(_ what: String = "", at place: SourceLocation = #_sourceLocation, until condition: () -> Bool) async {
-        for _ in 0..<2000 {
+        for _ in 0..<800 {
             if condition() { return }
             try? await Task.sleep(for: .milliseconds(5))
         }
@@ -36,7 +36,7 @@ private final class Here {}
         _ = await research.add(title: "Tea", focus: "", known: app.topics)
         await wait("review") { phase() == .review }
         if end == .review { return }
-        await research.approve(research.snapshots["tea"]!.syllabus!, topic: "tea")
+        await research.approve(topic: "tea")
         await wait("pilot") { phase() == .pilotReview }
         if end == .pilotReview { return }
         await research.continueAfterPilot(topic: "tea")
@@ -120,7 +120,7 @@ private final class Here {}
         let second = Desk(folder: first.folder)
         await second.research.start()
         await second.wait("goes on") { second.phase() == .review }
-        await second.research.approve(second.research.snapshots["tea"]!.syllabus!, topic: "tea")
+        await second.research.approve(topic: "tea")
         await second.research.pause(topic: "tea")
         await second.wait { second.research.snapshots["tea"]?.job.isPaused == true && second.research.snapshots["tea"]?.running.isEmpty == true }
         let third = Desk(folder: first.folder)

@@ -113,6 +113,14 @@ public actor Researcher {
         show()
     }
 
+    /// Keeps a change to the syllabus while the person is still checking it.
+    public func edit(_ edited: Syllabus) {
+        guard job?.phase == .review else { return }
+        syllabus = edited
+        keep { try store.save(edited, as: "syllabus") }
+        show()
+    }
+
     public func approve(_ edited: Syllabus) {
         guard job?.phase == .review else { return }
         syllabus = edited
@@ -156,12 +164,14 @@ public actor Researcher {
         advance()
     }
 
-    /// For quitting. What is going on is lost, what is finished stays.
-    public func stop() {
+    /// For quitting. What is going on is lost, what is finished stays. Returns when nothing runs any more.
+    public func stop() async {
         isStopped = true
         alarm?.cancel()
         probe?.cancel()
         running.values.forEach { $0.cancel() }
+        for task in running.values { await task.value }
+        await probe?.value
         publish.finish()
     }
 

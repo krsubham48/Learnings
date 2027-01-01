@@ -68,7 +68,38 @@ enum AddResult: Equatable {
         return .started(id)
     }
 
-    func approve(_ syllabus: Syllabus, topic: String) async { await researchers[topic]?.approve(syllabus) }
+    // MARK: Changing the syllabus
+
+    private var earlier: [String: [Syllabus]] = [:]
+
+    func edit(_ topic: String, _ change: (inout Syllabus) -> Void) {
+        guard let old = snapshots[topic]?.syllabus else { return }
+        var new = old
+        change(&new)
+        guard new != old else { return }
+        earlier[topic, default: []].append(old)
+        keep(new, topic)
+    }
+
+    func canUndo(_ topic: String) -> Bool { earlier[topic]?.isEmpty == false }
+
+    func undo(_ topic: String) {
+        if let last = earlier[topic]?.popLast() { keep(last, topic) }
+    }
+
+    private func keep(_ syllabus: Syllabus, _ topic: String) {
+        snapshots[topic]?.syllabus = syllabus
+        Task { [researcher = researchers[topic]] in await researcher?.edit(syllabus) }
+    }
+
+    // MARK: Going on
+
+    func approve(topic: String) async {
+        guard let syllabus = snapshots[topic]?.syllabus else { return }
+        earlier[topic] = nil
+        await researchers[topic]?.approve(syllabus)
+    }
+
     func continueAfterPilot(topic: String) async { await researchers[topic]?.continueAfterPilot() }
     func pause(topic: String) async { await researchers[topic]?.pause() }
     func resume(topic: String) async { await researchers[topic]?.resume() }

@@ -45,6 +45,54 @@ import XCTest
         XCTAssertTrue(waitFor(row, toRead: "Every visual, done"), "after a restart it reads \(text(row))")
     }
 
+    /// From a topic's name to a finished course, with recorded answers instead of Claude.
+    func testAddTopicToPilot() throws {
+        continueAfterFailure = false
+        let folder = FileManager.default.temporaryDirectory.appending(path: "learnings-ui-\(UUID().uuidString)")
+        let recorded = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Recorded", withExtension: nil))
+        let app = XCUIApplication()
+        app.launchArguments = ["--support-dir", folder.path, "--fake-claude", recorded.path]
+        app.launch()
+
+        let new = app.buttons["new-topic"]
+        XCTAssertTrue(new.waitForExistence(timeout: 20))
+        new.click()
+        let name = app.textFields["topic-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("Tea")
+        app.buttons["add-topic"].click()
+
+        let headline = app.staticTexts["research-headline"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor(headline, toRead: "Check the syllabus"), "reads \(text(headline))")
+        keepPicture(of: app, "syllabus")
+        app.buttons["start-research"].click()
+        XCTAssertTrue(waitFor(headline, toRead: "Judge the first lesson"), "reads \(text(headline))")
+        keepPicture(of: app, "pilot")
+
+        app.buttons["read-pilot"].click()
+        XCTAssertTrue(app.staticTexts["lesson-title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["report-problem"].waitForExistence(timeout: 5))
+        let row = app.descendants(matching: .any)["research-tea"].firstMatch
+        row.click()
+        XCTAssertTrue(app.buttons["continue-research"].waitForExistence(timeout: 5))
+        app.buttons["continue-research"].click()
+        XCTAssertTrue(waitFor(row, toRead: "Coverage"), "reads \(text(row))")
+        row.click()
+        let summary = app.staticTexts["coverage-summary"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor(summary, toRead: "4 of 4 covered."), "reads \(text(summary))")
+        keepPicture(of: app, "coverage")
+    }
+
+    private func keepPicture(of app: XCUIApplication, _ name: String) {
+        let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
+    }
+
     private func text(_ element: XCUIElement) -> String {
         let value = element.value as? String ?? ""
         return value.isEmpty ? element.label : value

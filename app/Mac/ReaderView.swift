@@ -1,10 +1,13 @@
 import AppKit
 import LearningsCore
+import LearningsEngine
 import LearningsUI
 import SwiftUI
 
 struct ReaderView: View {
     var model: AppModel
+    var research: ResearchModel?
+    @State private var isReporting = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,7 +34,13 @@ struct ReaderView: View {
         case .ready:
             if let page = model.page { reader(key, page) }
         case .missing:
-            ContentUnavailableView(title, systemImage: "hourglass", description: Text("This lesson hasn't been written yet."))
+            ContentUnavailableView {
+                Label(title, systemImage: "hourglass")
+            } description: {
+                Text("This lesson hasn't been written yet.")
+            } actions: {
+                if research?.snapshots[key.topic] != nil { Button("Show the research") { model.place = .research(key.topic) } }
+            }
         case .broken(let reason):
             ContentUnavailableView(title, systemImage: "exclamationmark.triangle", description: Text("This lesson can't be opened. \(reason)"))
         }
@@ -46,6 +55,15 @@ struct ReaderView: View {
                         Button(lesson.title) { model.selection = LessonKey(topic: key.topic, lesson: lesson.id) }
                             .buttonStyle(.link)
                     }
+                }
+                if model.hasNewVersion {
+                    HStack {
+                        Label("This lesson was just rewritten.", systemImage: "sparkles")
+                        Spacer()
+                        Button("Show the new version") { model.showNewVersion() }
+                    }
+                    .padding(14)
+                    .background(Color.surface, in: .rect(cornerRadius: 10))
                 }
                 attention(model.attention(for: key))
                 LessonView(model: page, breadcrumb: breadcrumb(key), mediaFolder: model.topic(of: key)?.mediaFolder)
@@ -82,6 +100,7 @@ struct ReaderView: View {
                     model.record(isDone ? .markedNotDone : .markedDone)
                 }
                 .accessibilityIdentifier("mark-done")
+                reportButton(key)
                 Spacer()
                 if let next = model.nextLesson(after: key) {
                     Button { model.selection = next } label: {
@@ -91,6 +110,24 @@ struct ReaderView: View {
                 }
             }
             .controlSize(.large)
+        }
+    }
+
+    /// Only for lessons Claude wrote. The sample can't be researched again.
+    @ViewBuilder private func reportButton(_ key: LessonKey) -> some View {
+        if let research, let job = research.snapshots[key.topic]?.job {
+            if job.lessons[key.lesson]?.request != nil {
+                Label("Claude will look into your report", systemImage: "clock").foregroundStyle(.secondary)
+            } else {
+                Button("Report a problem…", systemImage: "flag") { isReporting = true }
+                    .accessibilityIdentifier("report-problem")
+                    .popover(isPresented: $isReporting, arrowEdge: .top) {
+                        ReportView { problem in
+                            isReporting = false
+                            Task { await research.report(problem, lesson: key) }
+                        }
+                    }
+            }
         }
     }
 

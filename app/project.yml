@@ -39,6 +39,8 @@ targets:
     sources:
       - MacTests
       - {path: Mac, excludes: [LearningsApp.swift]}
+      # Draws and clicks views.
+      - ../Packages/LearningsUI/Tests/LearningsUITests/Snapshot.swift
       # Answers that stand in for Claude.
       - {path: Recorded, type: folder, buildPhase: resources}
     dependencies: *packages

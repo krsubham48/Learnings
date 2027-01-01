@@ -169,10 +169,23 @@ import Testing
         await first.researcher.approve(syllabus)
         await first.wait { $0.running == [.write("l-boil")] }
         await first.researcher.stop()
+        #expect(first.claude.state.withLock(\.running) == 0, "nothing is left running after quitting")
         let second = Lab(folder: first.folder)
         await second.researcher.resume()
         await second.wait { $0.job.phase == .pilotReview }
         #expect(second.claude.log == ["write l-boil", "check l-boil"])
+    }
+
+    @Test func changesToTheSyllabusAreKept() async throws {
+        let lab = Lab()
+        var syllabus = try await lab.toReview()
+        syllabus.remove(lesson: "l-trade")
+        await lab.researcher.edit(syllabus)
+        #expect(try lab.store.load(Syllabus.self, "syllabus") == syllabus)
+        await lab.researcher.approve(syllabus)
+        await lab.wait { $0.job.phase == .pilotReview }
+        await lab.researcher.edit(goodSyllabus())
+        #expect(try lab.store.load(Syllabus.self, "syllabus") == syllabus, "not any more once the work has started")
     }
 
     @Test func pauseLetsTheCurrentRunFinishAndIsRemembered() async throws {
