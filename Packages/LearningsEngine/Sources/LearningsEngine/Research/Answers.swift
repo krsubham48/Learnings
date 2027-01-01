@@ -96,34 +96,49 @@ struct CheckAnswer: Decodable {
 /// A lesson from Claude, completed with what it isn't asked for because it would only be guessing.
 struct LessonAnswer: Equatable, Sendable {
     var lesson: Lesson
-    /// Checklist items it says it teaches.
-    var covers: [String]
+    /// Checklist items it says it teaches. Nil when an answer with changes doesn't say.
+    var covers: [String]?
     /// Pictures it wanted that no building block can show.
-    var wishes: [String]
+    var wishes: [String]?
 
-    /// Throws a `DecodingError` that says what is wrong.
-    init(reading data: Data, id: String, notes: SourceNotes, today: String) throws {
-        guard var answer = try JSONSerialization.jsonObject(with: data) as? [String: Any], var lesson = answer["lesson"] as? [String: Any] else {
+    /// With `base`, the answer holds only the parts that change. Throws a `DecodingError` that says what is wrong.
+    init(reading data: Data, base: Lesson? = nil, id: String, notes: SourceNotes, today: String) throws {
+        let answer = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+        var lesson = try base.map { try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) as? [String: Any] ?? [:] } ?? [:]
+        if let parts = answer["lesson"] as? [String: Any] {
+            lesson.merge(Self.completed(parts, notes: notes, today: today)) { $1 }
+        } else if base == nil {
             throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "there is no lesson in the answer"))
         }
         lesson["id"] = id
         lesson["formatVersion"] = LessonFormat.current
-        let checked = Dictionary(notes.sources.map { ($0.url.absoluteString, $0.checked) }, uniquingKeysWith: { first, _ in first })
-        lesson["sources"] = (lesson["sources"] as? [[String: Any]] ?? []).map { source in
-            source.merging(["checked": (source["url"] as? String).flatMap { checked[$0] ?? nil } ?? today]) { $1 }
-        }
+        self.lesson = try JSONDecoder().decode(Lesson.self, from: JSONSerialization.data(withJSONObject: lesson))
+        covers = answer["covers"] as? [String]
+        wishes = answer["wishes"] as? [String]
+    }
+
+    private static func completed(_ parts: [String: Any], notes: SourceNotes, today: String) -> [String: Any] {
+        let checked = Dictionary(notes.sources.map { ($0.url.page, $0.checked) }, uniquingKeysWith: { first, _ in first })
         let saved = Dictionary((notes.saved ?? []).map { ($0.file, $0) }, uniquingKeysWith: { first, _ in first })
-        for (section, value) in lesson {
-            guard let blocks = value as? [[String: Any]] else { continue }
-            lesson[section] = blocks.map { block in
+        return parts.reduce(into: [:]) { result, part in
+            guard let blocks = part.value as? [[String: Any]] else { return result[part.key] = part.value }
+            result[part.key] = blocks.map { block in
+                if part.key == "sources" {
+                    let day = (block["url"] as? String).flatMap(URL.init(string:)).flatMap { checked[$0.page] ?? nil }
+                    return block.merging(["checked": day ?? today]) { $1 }
+                }
                 guard block["type"] as? String == "image" else { return block }
                 let image = (block["file"] as? String).flatMap { saved[$0] }
                 return block.merging(["credit": image?.credit ?? "", "licence": image?.licence ?? ""]) { $1 }
             }
         }
-        answer["lesson"] = nil
-        self.lesson = try JSONDecoder().decode(Lesson.self, from: JSONSerialization.data(withJSONObject: lesson))
-        covers = answer["covers"] as? [String] ?? []
-        wishes = answer["wishes"] as? [String] ?? []
+    }
+}
+
+extension URL {
+    /// The address without the differences that don't matter: a part of the page, "www." or a slash at the end.
+    var page: String {
+        let name = (host() ?? "").lowercased()
+        return (name.hasPrefix("www.") ? String(name.dropFirst(4)) : name) + (path().hasSuffix("/") ? String(path().dropLast()) : path()) + (query().map { "?" + $0 } ?? "")
     }
 }

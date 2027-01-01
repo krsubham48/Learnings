@@ -32,15 +32,16 @@ import Testing
 
     // MARK: Estimate
 
-    static func record(_ step: String, cost: Double, seconds: Double = 600, before: UsageWindows? = nil, after: UsageWindows? = nil) -> RunRecord {
-        RunRecord(at: now, step: step, subject: "s", model: "opus", cost: cost, seconds: seconds, before: before, after: after)
+    static func record(_ step: String, cost: Double, minute: Double = 0, usage: UsageWindows? = nil) -> RunRecord {
+        RunRecord(at: now.addingTimeInterval(minute * 60), step: step, subject: "s", model: "opus", cost: cost, seconds: 600, usage: usage)
     }
 
-    /// Sources 0.2 per module, writing 0.5 and checking 0.3 per lesson.
+    /// Sources 0.2 per module, writing 0.5 and checking 0.3 per lesson. Each shows the allowance at its start.
     static let pilot = [
-        record("sources", cost: 0.2, before: usage(0.10, 0.52), after: usage(0.14, 0.52)),
-        record("write", cost: 0.5, before: usage(0.14, 0.52), after: usage(0.24, 0.53)),
-        record("check", cost: 0.3, before: usage(0.24, 0.53), after: usage(0.30, 0.54)),
+        record("sources", cost: 0.2, minute: 0, usage: usage(0.10, 0.52)),
+        record("write", cost: 0.5, minute: 10, usage: usage(0.14, 0.52)),
+        record("check", cost: 0.3, minute: 20, usage: usage(0.24, 0.53)),
+        record("usage", cost: 0, minute: 30, usage: usage(0.30, 0.54)),
     ]
 
     @Test func estimateScalesByLessonsAndModules() throws {
@@ -60,7 +61,7 @@ import Testing
 
     @Test func aResetDuringThePilotGivesNoShare() throws {
         var pilot = Self.pilot
-        pilot[2].after = Self.usage(0.02, 0.54, soon: Self.later)
+        pilot[3].usage = Self.usage(0.02, 0.54, soon: Self.later)
         let estimate = try #require(TopicEstimate.make(pilot: pilot, lessonsLeft: 10, modulesLeft: 5, runsAtOnce: 1))
         #expect(estimate.fiveHourWindows == nil && estimate.weeklyShare != nil)
     }
@@ -71,9 +72,16 @@ import Testing
     }
 
     @Test func repairsCountTowardsTheLesson() throws {
-        let pilot = Self.pilot + [Self.record("write", cost: 0.8, before: Self.usage(0.30, 0.54), after: Self.usage(0.40, 0.55))]
+        var pilot = Self.pilot
+        pilot[3] = Self.record("write", cost: 0.8, minute: 30, usage: Self.usage(0.30, 0.54))
+        pilot.append(Self.record("usage", cost: 0, minute: 40, usage: Self.usage(0.40, 0.55)))
         let estimate = try #require(TopicEstimate.make(pilot: pilot, lessonsLeft: 1, modulesLeft: 0, runsAtOnce: 1))
         // The lesson cost 1.6 of the pilot's 1.8, and the pilot moved the 5-hour window by 30 points.
         #expect(abs(try #require(estimate.fiveHourWindows).upperBound - 1.6 / 1.8 * 0.31) < 0.001)
+    }
+
+    @Test func withoutALaterRunTheShareIsUnknown() throws {
+        let estimate = try #require(TopicEstimate.make(pilot: Self.pilot.dropLast(), lessonsLeft: 10, modulesLeft: 5, runsAtOnce: 1))
+        #expect(estimate.weeklyShare == nil && estimate.fiveHourWindows == nil && estimate.hours > 0)
     }
 }

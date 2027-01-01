@@ -5,6 +5,11 @@ public struct ValidationIssue: Equatable, Sendable {
     /// Like "how[2].visual.steps[1]".
     public var path: String
     public var message: String
+
+    public init(path: String, message: String) {
+        self.path = path
+        self.message = message
+    }
 }
 
 public enum LessonValidator {
@@ -330,7 +335,7 @@ extension BlockContent {
 }
 
 extension String {
-    static let safeIDRule = "small letters, numbers and dashes, at most 60"
+    public static let safeIDRule = "small letters, numbers and dashes, at most 60"
 
     /// Ids become file names, and they may come from Claude.
     public var isSafeID: Bool { count <= 60 && wholeMatch(of: /[a-z0-9]+(-[a-z0-9]+)*/) != nil }

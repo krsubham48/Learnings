@@ -159,7 +159,7 @@ func smallSyllabus() -> Syllabus {
     @Test func runsAreAddedOneByOneAndABrokenLineIsSkipped() throws {
         let store = JobStore(folder: temporaryFolder().appending(path: "new"))
         #expect(store.runs() == [])
-        let one = UsageTests.record("write", cost: 1, before: UsageTests.usage(0.1, 0.2)), two = UsageTests.record("check", cost: 2)
+        let one = UsageTests.record("write", cost: 1, usage: UsageTests.usage(0.1, 0.2)), two = UsageTests.record("check", cost: 2)
         try store.append(one)
         // The Mac lost power while this was written.
         let file = try FileHandle(forWritingTo: store.folder.appending(path: "runs.jsonl"))

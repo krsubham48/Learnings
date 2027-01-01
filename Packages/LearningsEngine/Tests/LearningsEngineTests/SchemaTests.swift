@@ -91,6 +91,18 @@ func object(_ text: String) -> [String: Any] { try! JSONSerialization.jsonObject
         #expect(try broken { $0["script"] = "x" }?.contains("script: not allowed") == true)
     }
 
+    /// A repair sends only the parts that change, but each of them whole.
+    @Test func changesMayBePartial() throws {
+        for format in [AnswerFormat.lessonChanges, .factcheck] {
+            let schema = object(try format.schema)
+            func answer(_ lesson: String) -> [String: Any] { object(#"{"claims":[],"lesson":\#(lesson)}"#).filter { format == .factcheck || $0.key != "claims" } }
+            #expect(fault(answer(#"{"why":[{"id":"a","type":"paragraph","text":"T"}]}"#), schema, schema) == nil)
+            #expect(fault(answer(#"{"why":[{"id":"a","type":"paragraph"}]}"#), schema, schema) != nil)
+        }
+        let whole = object(try AnswerFormat.lesson.schema)
+        #expect(fault(object(#"{"lesson":{"why":[]},"covers":[],"wishes":[]}"#), whole, whole) != nil)
+    }
+
     /// What the schema allows must also open in Swift. One small example per format.
     @Test func answersDecode() throws {
         let lesson = #"{"id":"a","title":"A","goal":"G","minutes":8,"essential":true,"dependsOn":[],"items":["i"]}"#

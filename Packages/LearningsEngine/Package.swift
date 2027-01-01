@@ -7,7 +7,9 @@ let package = Package(
     products: [.library(name: "LearningsEngine", targets: ["LearningsEngine"])],
     dependencies: [.package(path: "../LearningsCore")],
     targets: [
-        .target(name: "LearningsEngine", dependencies: ["LearningsCore"], resources: [.copy("Resources/Prompts"), .copy("Resources/Schemas")]),
+        .target(name: "LearningsEngine", dependencies: ["LearningsCore", .product(name: "SampleTopic", package: "LearningsCore")], resources: [.copy("Resources/Prompts"), .copy("Resources/Schemas")]),
+        // For trying a step from the terminal: swift run learn syllabus Docker
+        .executableTarget(name: "learn", dependencies: ["LearningsEngine", "LearningsCore"]),
         .testTarget(
             name: "LearningsEngineTests",
             dependencies: ["LearningsEngine", "LearningsCore", .product(name: "SampleTopic", package: "LearningsCore")],

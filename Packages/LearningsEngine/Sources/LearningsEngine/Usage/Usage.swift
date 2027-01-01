@@ -28,14 +28,15 @@ public enum UsageGuard {
 
 /// One Claude run, for the log and the estimate.
 public struct RunRecord: Codable, Equatable, Sendable {
+    /// When it started.
     public var at: Date
     public var step: String
     public var subject: String
     public var model: String
     public var cost: Double
     public var seconds: Double
-    public var before: UsageWindows?
-    public var after: UsageWindows?
+    /// The allowance used when it started. The CLI reports it once, with the first words of the answer.
+    public var usage: UsageWindows?
 }
 
 /// What the rest of a topic will need, judged from its first lesson.
@@ -47,6 +48,7 @@ public struct TopicEstimate: Equatable, Sendable {
     /// Hours of work, without the waiting for resets.
     public var hours: Double
 
+    /// `pilot` must end with a run that came after the lesson, because only that one shows what the lesson used.
     public static func make(pilot: [RunRecord], lessonsLeft: Int, modulesLeft: Int, runsAtOnce: Int) -> TopicEstimate? {
         let sources = pilot.filter { $0.step == "sources" }, lesson = pilot.filter { ["write", "check"].contains($0.step) }
         let all = sources + lesson
@@ -59,8 +61,9 @@ public struct TopicEstimate: Equatable, Sendable {
         let times = rest(\.cost) / total
 
         func share(_ window: (UsageWindows) -> UsageWindow?) -> ClosedRange<Double>? {
-            let ordered = all.sorted { $0.at < $1.at }
-            guard let first = ordered.first?.before.flatMap(window), let last = ordered.last?.after.flatMap(window),
+            guard let start = all.map(\.at).min(), let end = lesson.map(\.at).max(),
+                  let first = all.first(where: { $0.at == start })?.usage.flatMap(window),
+                  let last = pilot.filter({ $0.at > end }).min(by: { $0.at < $1.at })?.usage.flatMap(window),
                   first.resetsAt == last.resetsAt, last.used >= first.used else { return nil }
             // Whole percents: each end can be off by almost one.
             let moved = last.used - first.used
