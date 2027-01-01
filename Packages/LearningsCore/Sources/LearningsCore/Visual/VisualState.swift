@@ -92,3 +92,10 @@ extension VisualKind {
         }
     }
 }
+
+extension Visual {
+    /// The name a part starts with.
+    public func label(of id: String) -> String {
+        kind.elements.first { $0.id == id }?.label ?? id
+    }
+}

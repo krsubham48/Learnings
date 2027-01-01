@@ -39,6 +39,11 @@ public struct CodeBlock: Codable, Equatable, Sendable {
 public struct TerminalEntry: Codable, Equatable, Sendable {
     public var command: String
     public var output: String?
+
+    public init(command: String, output: String? = nil) {
+        self.command = command
+        self.output = output
+    }
 }
 
 public struct TableBlock: Codable, Equatable, Sendable {
