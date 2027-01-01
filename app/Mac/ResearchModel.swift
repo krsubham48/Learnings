@@ -71,6 +71,8 @@ enum AddResult: Equatable {
     // MARK: Changing the syllabus
 
     private var earlier: [String: [Syllabus]] = [:]
+    /// The syllabus as the person last changed it. What the research still reports from before must not replace it.
+    @ObservationIgnored private var edited: [String: Syllabus] = [:]
 
     func edit(_ topic: String, _ change: (inout Syllabus) -> Void) {
         guard let old = snapshots[topic]?.syllabus else { return }
@@ -89,7 +91,11 @@ enum AddResult: Equatable {
 
     private func keep(_ syllabus: Syllabus, _ topic: String) {
         snapshots[topic]?.syllabus = syllabus
-        Task { [researcher = researchers[topic]] in await researcher?.edit(syllabus) }
+        edited[topic] = syllabus
+        // Takes the newest when its turn comes, so the last one saved is always the last change.
+        Task {
+            if let newest = edited[topic] { await researchers[topic]?.edit(newest) }
+        }
     }
 
     // MARK: Going on
@@ -97,6 +103,7 @@ enum AddResult: Equatable {
     func approve(topic: String) async {
         guard let syllabus = snapshots[topic]?.syllabus else { return }
         earlier[topic] = nil
+        edited[topic] = nil
         await researchers[topic]?.approve(syllabus)
     }
 
@@ -123,6 +130,8 @@ enum AddResult: Equatable {
 
     private func receive(_ snapshot: ResearchSnapshot, _ id: String) async {
         let old = snapshots[id]
+        var snapshot = snapshot
+        if snapshot.job.phase == .review, let edited = edited[id] { snapshot.syllabus = edited }
         snapshots[id] = snapshot
         stayAwake(snapshots.values.contains { !$0.running.isEmpty })
         if snapshot.onDisk != old?.onDisk { await onChange(id) }

@@ -14,7 +14,7 @@ struct LineProcess: Sendable {
     var environment: [String: String]
     var folder: URL
     /// A program that says nothing for this long is stopped.
-    var silenceLimit: Duration = .seconds(600)
+    var silenceLimit: Duration = .seconds(1200)
 
     private struct State {
         var lastOutput = ContinuousClock.now

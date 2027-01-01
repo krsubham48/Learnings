@@ -48,6 +48,21 @@ extension ResearchSnapshot {
     }
 }
 
+extension Syllabus {
+    var inShort: String {
+        func time(_ lessons: [PlannedLesson]) -> String {
+            let minutes = lessons.map(\.minutes).reduce(0, +)
+            return minutes < 90 ? "\(minutes) minutes" : "about \((Double(minutes) / 60).rounded().formatted()) hours"
+        }
+        let essential = lessons.filter(\.essential)
+        return [
+            "\(lessons.count) lessons, \(time(lessons)).",
+            essential.isEmpty ? nil : essential.count == 1 ? "The essential one takes \(time(essential))." : "The \(essential.count) essential ones take \(time(essential)).",
+            "Together they teach \(items.count { $0.leftOut != true }) things, taken from \(sources.count) sources.",
+        ].compactMap(\.self).joined(separator: " ")
+    }
+}
+
 extension Date {
     /// "at 19:10", or with the day when it isn't today.
     func spoken(now: Date = .now) -> String {
@@ -78,10 +93,11 @@ extension TopicEstimate {
                 result.append("About \(weeks.words) weeks, if \(percent(limits.weekly)) of each week's Claude allowance may be used.")
             }
         } else {
-            result.append("How much of your allowance it needs could not be measured, because the allowance was reset during the first lesson.")
+            result.append("How much of your allowance it needs could not be measured this time.")
         }
         if let fiveHourWindows, fiveHourWindows.upperBound >= 1 { result.append("It fills the 5-hour allowance about \(fiveHourWindows.words) times.") }
-        result.append("About \(Int(max(1, hours.rounded()))) hours of work in the background, without the waiting.")
+        let hours = Int(max(1, hours.rounded()))
+        result.append("About \(hours) \(hours == 1 ? "hour" : "hours") of work in the background, without the waiting.")
         return result
     }
 }

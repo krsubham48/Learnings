@@ -36,7 +36,7 @@ public struct ClaudeCLI: ClaudeRunning {
     private let privateWords: [String]
     private let silenceLimit: Duration
 
-    public init(executable: URL, workFolder: URL, privateWords: [String], silenceLimit: Duration = .seconds(600)) {
+    public init(executable: URL, workFolder: URL, privateWords: [String], silenceLimit: Duration = .seconds(1200)) {
         self.executable = executable
         self.workFolder = workFolder
         self.privateWords = privateWords

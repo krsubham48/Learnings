@@ -13,7 +13,7 @@ struct SyllabusView: View {
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(summary)
+                Text(syllabus.inShort)
                 Text("Take out what you don't need and add what you miss. A star marks the essentials: with those alone you can use \(syllabus.title) for real work.").foregroundStyle(.secondary)
                 sources
             }
@@ -25,17 +25,6 @@ struct SyllabusView: View {
                 }
             }
         }
-    }
-
-    private var summary: String {
-        let essential = syllabus.lessons.filter(\.essential)
-        return "\(syllabus.lessons.count) lessons, \(hours(syllabus.lessons)). The \(essential.count) essential ones take \(hours(essential)). "
-            + "All together teach \(syllabus.items.count { $0.leftOut != true }) things, taken from \(syllabus.sources.count) sources."
-    }
-
-    private func hours(_ lessons: [PlannedLesson]) -> String {
-        let minutes = lessons.map(\.minutes).reduce(0, +)
-        return minutes < 90 ? "\(minutes) minutes" : "about \((Double(minutes) / 60).rounded().formatted()) hours"
     }
 
     private var sources: some View {
@@ -103,11 +92,12 @@ struct SyllabusView: View {
                 Image(systemName: "arrow.up.arrow.down").foregroundStyle(.secondary)
             }
             .menuStyle(.button)
+            .tint(.secondary)
             .menuIndicator(.hidden)
             .fixedSize()
             .help("Move")
             .accessibilityLabel("Move \(lesson.title)")
-            Button { research.edit(topic) { $0.remove(lesson: lesson.id) } } label: { Image(systemName: "trash") }
+            Button { research.edit(topic) { $0.remove(lesson: lesson.id) } } label: { Image(systemName: "trash").foregroundStyle(.secondary) }
                 .help("Take it out")
                 .accessibilityLabel("Take out \(lesson.title)")
         }

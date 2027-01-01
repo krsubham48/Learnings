@@ -12,30 +12,15 @@ struct SidebarView: View {
 
     var body: some View {
         List(selection: $model.place) {
-            // Topics that have no lessons to show yet.
-            ForEach(newTopics, id: \.key) { id, snapshot in
-                Section(snapshot.job.title) { researchRow(id, snapshot) }
-            }
-            ForEach(model.topics) { topic in
+            ForEach(entries) { entry in
                 Section {
-                    if let snapshot = research?.snapshots[topic.id] { researchRow(topic.id, snapshot) }
-                    if let problem = topic.problem {
-                        Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
-                    }
-                    ForEach(topic.topic.levels) { level in
-                        group("\(topic.id)/\(level.id.rawValue)", level.id.title, isOpenAtFirst: true) {
-                            ForEach(level.modules) { module in
-                                group("\(topic.id)/\(level.id.rawValue)/\(module.id)", module.title, isOpenAtFirst: isOpenAtFirst(module, in: topic)) {
-                                    ForEach(module.lessons) { row($0, in: topic) }
-                                }
-                            }
-                        }
-                    }
+                    if let snapshot = entry.research { researchRow(entry.id, snapshot) }
+                    if let topic = entry.topic { lessons(topic) }
                 } header: {
                     HStack {
-                        Text(topic.topic.title)
+                        Text(entry.title)
                         Spacer()
-                        Text(model.fractionDone(of: topic), format: .percent.precision(.fractionLength(0))).monospacedDigit().padding(.trailing, 8)
+                        if let topic = entry.topic { Text(model.fractionDone(of: topic), format: .percent.precision(.fractionLength(0))).monospacedDigit().padding(.trailing, 8) }
                     }
                 }
             }
@@ -53,9 +38,36 @@ struct SidebarView: View {
         }
     }
 
-    private var newTopics: [(key: String, value: ResearchSnapshot)] {
-        let shown = Set(model.topics.map(\.id))
-        return (research?.snapshots ?? [:]).filter { !shown.contains($0.key) }.sorted { $0.key < $1.key }
+    /// A topic that is being researched, can be read, or both.
+    struct Entry: Identifiable {
+        var id: String
+        var title: String
+        var research: ResearchSnapshot?
+        var topic: LoadedTopic?
+    }
+
+    /// One list, so that a topic stays where it is when its first lesson arrives.
+    var entries: [Entry] {
+        let snapshots = research?.snapshots ?? [:], shown = Set(model.topics.map(\.id))
+        let known = model.topics.map { Entry(id: $0.id, title: $0.topic.title, research: snapshots[$0.id], topic: $0) }
+        let new = snapshots.filter { !shown.contains($0.key) }.map { Entry(id: $0.key, title: $0.value.job.title, research: $0.value) }
+        return (known + new).sorted {
+            let order = $0.title.localizedStandardCompare($1.title)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+    }
+
+    @ViewBuilder private func lessons(_ topic: LoadedTopic) -> some View {
+        if let problem = topic.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary) }
+        ForEach(topic.topic.levels) { level in
+            group("\(topic.id)/\(level.id.rawValue)", level.id.title, isOpenAtFirst: true) {
+                ForEach(level.modules) { module in
+                    group("\(topic.id)/\(level.id.rawValue)/\(module.id)", module.title, isOpenAtFirst: isOpenAtFirst(module, in: topic)) {
+                        ForEach(module.lessons) { row($0, in: topic) }
+                    }
+                }
+            }
+        }
     }
 
     /// A short topic is open. Of a long one, only the module being read is.

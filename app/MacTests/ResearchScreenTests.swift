@@ -110,6 +110,28 @@ enum Course {
         #expect(TopicEstimate(lessons: 9, weeklyShare: nil, fiveHourWindows: nil, hours: 2).sentences(limits: limits)[0].contains("could not be measured"))
     }
 
+    @Test func oneOfSomethingReadsRight() {
+        #expect(TopicEstimate(lessons: 3, weeklyShare: nil, fiveHourWindows: nil, hours: 0.4).sentences(limits: UsageLimits()).last == "About 1 hour of work in the background, without the waiting.")
+        var small = Course.syllabus
+        for lesson in small.lessons.dropFirst() { small.setEssential(false, lesson: lesson.id) }
+        #expect(small.inShort == "7 lessons, 60 minutes. The essential one takes 8 minutes. Together they teach 7 things, taken from 2 sources.")
+        small.setEssential(false, lesson: "problem")
+        #expect(small.inShort == "7 lessons, 60 minutes. Together they teach 7 things, taken from 2 sources.")
+        #expect(Course.syllabus.inShort.contains("The 3 essential ones take 24 minutes."))
+    }
+
+    /// A topic keeps its place in the sidebar when its first lesson arrives.
+    @Test func topicsKeepTheirPlace() async {
+        await desk.app.start()
+        await desk.tea(to: .review)
+        func order() -> [String] { SidebarView(model: desk.app, research: desk.research).entries.map(\.id) }
+        let before = order()
+        #expect(before == ["sample", "tea"])
+        await desk.research.approve(topic: "tea")
+        await desk.wait { desk.app.topics.count == 2 }
+        #expect(order() == before)
+    }
+
     @Test func headlines() {
         #expect(Self.states.map(\.1.headline) == [
             "Finding the best sources", "Check the syllabus", "Writing the first lesson", "Judge the first lesson", "Writing lessons, 3 of 7", "Waiting for your allowance", "Needs your help", "Paused", "All 7 lessons are ready"])
@@ -136,11 +158,18 @@ enum Course {
     /// A late message from the research must not bring back what the person just changed.
     @Test func quickChangesAreNotOverwritten() async throws {
         await desk.tea(to: .review)
-        for essential in [true, false, true, false, true] { desk.research.edit("tea") { $0.setEssential(essential, lesson: "l-steep") } }
-        for _ in 0..<40 {
-            #expect(desk.research.snapshots["tea"]?.syllabus?.lessons[1].essential == true)
-            try await Task.sleep(for: .milliseconds(3))
+        var wrong = 0
+        for turn in 0..<200 {
+            desk.research.edit("tea") { $0.setEssential(turn.isMultiple(of: 2), lesson: "l-steep") }
+            for _ in 0..<turn % 7 {
+                await Task.yield()
+                if desk.research.snapshots["tea"]?.syllabus?.lessons[1].essential != turn.isMultiple(of: 2) { wrong += 1 }
+            }
         }
+        #expect(wrong == 0)
+        // What is kept on disk is the last change.
+        let store = JobStore(folder: desk.app.topicsFolder.appending(path: "tea/research"))
+        await desk.wait("saved") { (try? store.load(Syllabus.self, "syllabus")) == desk.research.snapshots["tea"]?.syllabus }
     }
 
     // MARK: Reports and settings
