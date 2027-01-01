@@ -29,6 +29,17 @@ import Testing
         #expect(shot[.light]!.size.width == 680)
     }
 
+    @Test(arguments: Gallery.lesson("images-and-layers").visuals.map(\.title), [361, 680] as [CGFloat])
+    func lessonVisualsKeepTheirSize(title: String, width: CGFloat) throws {
+        let visual = Gallery.lesson("images-and-layers").visuals.first { $0.title == title }!
+        var sizes: Set<CGFloat> = []
+        for index in visual.steps.indices {
+            let canvas = VisualCanvas(visual: visual, state: visual.state(at: index), step: index)
+            sizes.insert(try snapshot(canvas, "\(title)-\(index)", width: width)[.light]!.size.height)
+        }
+        #expect(sizes.count == 1)
+    }
+
     @Test func barChartRenders() throws {
         let visual = decode(Visual.self, #"""
         {"kind":"chart","form":"bar","title":"Image size","alt":"A","xLabel":"Base image","yLabel":"MB",

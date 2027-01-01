@@ -26,7 +26,7 @@ struct SidebarView: View {
                     HStack {
                         Text(topic.topic.title)
                         Spacer()
-                        Text(model.fractionDone(of: topic), format: .percent.precision(.fractionLength(0))).monospacedDigit()
+                        Text(model.fractionDone(of: topic), format: .percent.precision(.fractionLength(0))).monospacedDigit().padding(.trailing, 8)
                     }
                 }
             }
@@ -46,7 +46,7 @@ struct SidebarView: View {
         let key = LessonKey(topic: topic.id, lesson: lesson.id)
         let status = model.status(of: key)
         return Label {
-            Text(lesson.title)
+            Text(lesson.title).lineLimit(2)
         } icon: {
             Image(systemName: status.symbol).foregroundStyle(status == .done ? Tone.success.color : .secondary)
         }

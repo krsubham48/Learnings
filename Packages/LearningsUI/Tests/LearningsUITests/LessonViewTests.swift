@@ -77,7 +77,7 @@ import Testing
         page.players["v-scene"]!.narrationOn = false
     }
 
-    @Test(arguments: ["gallery-blocks", "gallery-visuals"]) func fullLessonRenders(id: String) throws {
+    @Test(arguments: ["images-and-layers", "gallery-blocks", "gallery-visuals"]) func fullLessonRenders(id: String) throws {
         let view = LessonView(
             model: page(id), breadcrumb: "Docker (sample) › Basics › Gallery", mediaFolder: Gallery.topic.mediaFolder,
             onRead: {}, onQuizFinished: { _, _ in })

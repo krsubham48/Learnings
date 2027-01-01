@@ -1,0 +1,177 @@
+{
+  "formatVersion": 1,
+  "id": "images-and-layers",
+  "point": "An image is a stack of read-only layers. A container adds one thin layer on top, and that is the only one it can write to.",
+  "outcomes": [
+    "Explain what images and containers are made of",
+    "Say where a container's changes go, and when they are lost",
+    "Order a `Dockerfile` so that rebuilds are fast",
+    "Find the step that made an image big"
+  ],
+  "why": [
+    { "id": "w-what", "type": "paragraph", "text": "An **image** is a packaged app: your code plus everything it needs to run. A **container** is one running copy of an image." },
+    { "id": "w-waste", "type": "paragraph", "text": "Say ten of your apps run on Node.js. The official Node.js image is about 1.2 GB. If every app carried its own copy, you would store and download the same 1.2 GB ten times, and again for every new version." },
+    { "id": "w-answer", "type": "paragraph", "text": "So Docker cuts images into **layers**. Images that start the same way share the same layers, and each layer is stored and downloaded only once." },
+    { "id": "w-term", "type": "term", "term": "Layer", "definition": "A set of file changes: files added, changed or deleted compared with the layer below. Once made, a layer never changes." }
+  ],
+  "how": [
+    { "id": "h-stack", "type": "heading", "text": "An image is a stack" },
+    { "id": "h-stack-text", "type": "paragraph", "text": "You describe an image in a `Dockerfile`, a list of instructions that Docker runs from top to bottom. Each instruction that changes files adds one layer on top of the ones before it." },
+    { "id": "v-stack", "type": "visual", "visual": {
+      "kind": "layers", "mode": "stack", "title": "From image to container",
+      "alt": "A stack builds up: a base image, dependencies and your code, all read-only. A container then adds a writable layer on top.",
+      "layers": [
+        { "id": "base", "label": "Base image", "detail": "Node.js, itself a few layers", "tone": "storage" },
+        { "id": "deps", "label": "Dependencies", "detail": "read-only", "tone": "storage" },
+        { "id": "code", "label": "Your code", "detail": "read-only", "tone": "storage" },
+        { "id": "rw", "label": "Writable layer", "detail": "this container only", "tone": "compute" }
+      ],
+      "steps": [
+        { "caption": "At the bottom is a base image that somebody else made. Here it brings Node.js.", "highlight": ["base"] },
+        { "caption": "Installing dependencies adds a layer. It holds only the files that were added.", "show": ["deps"], "highlight": ["deps"] },
+        { "caption": "Copying your code adds another. This finished stack is the image.", "show": ["code"], "highlight": ["code"] },
+        { "caption": "Starting a container adds one thin layer on top, the only one that can be written to.", "show": ["rw"], "highlight": ["rw"] }
+      ]
+    } },
+    { "id": "h-container", "type": "heading", "text": "A container writes to its own layer" },
+    { "id": "h-container-text", "type": "paragraph", "text": "To a program inside the container, the stack looks like one normal set of files. When it reads a file, Docker uses the highest layer that has it. When it changes a file from the image, Docker first copies that file up into the container's own layer. This is called **copy-on-write**." },
+    { "id": "v-cow", "type": "visual", "visual": {
+      "kind": "scene", "title": "One image, two containers",
+      "alt": "Two containers read the same file from one image. Container A changes the file and gets its own copy. Container B still reads the original.",
+      "items": [
+        { "id": "image", "label": "Image (read-only)", "rank": 0, "children": [
+          { "id": "conf", "label": "app.conf", "icon": "file", "tone": "storage", "rank": 0 }
+        ] },
+        { "id": "a", "label": "Container A", "rank": 1, "children": [
+          { "id": "a-copy", "label": "A's app.conf", "icon": "file", "tone": "compute", "rank": 0 },
+          { "id": "a-app", "label": "Program", "icon": "process", "tone": "compute", "rank": 1 }
+        ] },
+        { "id": "b", "label": "Container B", "rank": 1, "children": [
+          { "id": "b-app", "label": "Program", "icon": "process", "tone": "compute", "rank": 1 }
+        ] }
+      ],
+      "edges": [
+        { "id": "a-read", "from": "conf", "to": "a" },
+        { "id": "b-read", "from": "conf", "to": "b" },
+        { "id": "copy-up", "from": "conf", "to": "a-copy" },
+        { "id": "a-own", "from": "a-copy", "to": "a-app" }
+      ],
+      "steps": [
+        { "caption": "Both containers read app.conf straight from the image. Nothing is copied.", "highlight": ["conf"], "moves": [{ "edge": "a-read" }, { "edge": "b-read" }] },
+        { "caption": "A changes the file. Docker first copies it up into A's own layer.", "hide": ["a-read"], "show": ["a-copy", "copy-up"], "highlight": ["a-copy"], "moves": [{ "edge": "copy-up" }] },
+        { "caption": "From now on, A reads its own version. The one in the image hasn't changed.", "hide": ["copy-up"], "show": ["a-own"], "highlight": ["a-copy", "a-app"], "moves": [{ "edge": "a-own" }] },
+        { "caption": "B never notices. It still reads the original.", "highlight": ["conf", "b-app"], "moves": [{ "edge": "b-read" }] }
+      ]
+    } },
+    { "id": "h-key", "type": "callout", "kind": "keyIdea", "text": "Running a container never changes its image. Everything it writes goes into its own layer, and that layer is deleted with the container." },
+    { "id": "h-cache", "type": "heading", "text": "Layers make rebuilds fast" },
+    { "id": "h-cache-text", "type": "paragraph", "text": "Docker keeps the result of each build step. Next time, it reuses a step if the instruction and the files it copies are the same as before. But once one step has to run again, **every step after it runs again too**, because each layer is built on top of the last." }
+  ],
+  "example": [
+    { "id": "x-intro", "type": "paragraph", "text": "This is the `Dockerfile` for a small to-do app from Docker's own guide. All the sizes and times below come from that guide. Yours will differ a little." },
+    { "id": "v-dockerfile", "type": "visual", "visual": {
+      "kind": "codeWalk", "title": "A Dockerfile in a good order", "language": "dockerfile",
+      "alt": "A seven-line Dockerfile that copies the dependency list and installs before it copies the source code.",
+      "code": "FROM node:22\nWORKDIR /usr/local/app\nCOPY backend/package.json backend/package-lock.json ./\nRUN npm ci\nCOPY backend/src ./src\nEXPOSE 3000\nCMD [\"node\", \"src/index.js\"]",
+      "notes": [
+        { "id": "n-base", "from": 1, "to": 1, "text": "Every image built on `node:22` uses the same layers, so they are not copied." },
+        { "id": "n-list", "from": 3, "to": 3, "text": "Only the two files that list the dependencies. They rarely change." },
+        { "id": "n-install", "from": 4, "to": 4, "text": "The slow step: about 37 seconds. It runs again only when a line above it has to." },
+        { "id": "n-source", "from": 5, "to": 5, "text": "Your code changes most often, so it comes last." },
+        { "id": "n-meta", "from": 6, "to": 7, "text": "These change no files, so they take no space." }
+      ],
+      "steps": [
+        { "caption": "Start from the Node.js image and its layers.", "highlight": ["n-base"] },
+        { "caption": "Copy the dependency list on its own, before any code.", "highlight": ["n-list"] },
+        { "caption": "Install the dependencies. This layer is big and slow to make.", "highlight": ["n-install"] },
+        { "caption": "Copy the code after the install, so that editing it doesn't repeat the install.", "highlight": ["n-source"] },
+        { "caption": "The last two lines only store settings, such as the command to run.", "highlight": ["n-meta"] }
+      ]
+    } },
+    { "id": "x-rebuild", "type": "paragraph", "text": "Now change one line of code and build again. The install is reused, and the whole build takes 0.1 seconds:" },
+    { "id": "x-build", "type": "terminal", "entries": [
+      { "command": "docker build -t todo-app .", "output": " => CACHED [2/5] WORKDIR /usr/local/app\n => CACHED [3/5] COPY backend/package.json backend/pa…\n => CACHED [4/5] RUN npm ci\n => [5/5] COPY backend/src ./src" }
+    ] },
+    { "id": "x-history", "type": "paragraph", "text": "To see what each instruction added, list the layers. The newest is at the top. This output is from an earlier version in the guide that copies the whole `backend` folder in one go, and the rows from `node:22` are left out:" },
+    { "id": "x-history-run", "type": "terminal", "entries": [
+      { "command": "docker image history --format 'table {{.CreatedBy}}\\t{{.Size}}' todo-app", "output": "CREATED BY                         SIZE\nCMD [\"node\" \"src/index.js\"]        0B\nEXPOSE [3000/tcp]                  0B\nRUN /bin/sh -c npm ci # buildkit   202MB\nCOPY backend ./ # buildkit         332kB\nWORKDIR /usr/local/app             16.4kB" }
+    ] },
+    { "id": "x-practice", "type": "callout", "kind": "inPractice", "text": "When an image is too big, run `docker image history` first. The largest row shows which instruction to fix." }
+  ],
+  "pitfalls": [
+    { "id": "p-delete", "type": "callout", "kind": "pitfall", "text": "**Deleting a file in a later step doesn't make the image smaller.** It only hides the file. The layer that added it is still part of the image, and the file can still be read from there. So never copy in a password and delete it afterwards." },
+    { "id": "p-delete-fix", "type": "code", "language": "dockerfile", "code": "RUN apt-get update && apt-get install -y curl \\\n  && rm -rf /var/lib/apt/lists/*", "highlight": [2], "caption": "Clean up in the same RUN, and the files never end up in a layer." },
+    { "id": "p-data", "type": "callout", "kind": "pitfall", "text": "**Removing a container deletes what it wrote.** Stopping it is fine, because the writable layer is kept. But `docker rm` deletes that layer. Keep databases and uploads in a **volume**, which Docker stores outside the container." },
+    { "id": "p-order", "type": "callout", "kind": "pitfall", "text": "**Copying all your code before installing makes every rebuild slow.** Any edit changes that `COPY`, so the install after it runs again. In Docker's guide, a one-line edit then took 41 seconds to build instead of 0.1." }
+  ],
+  "deeper": [
+    { "id": "d-whiteout", "type": "heading", "text": "How a deletion is stored" },
+    { "id": "d-whiteout-text", "type": "paragraph", "text": "A layer can't reach down and remove a file from the layer below. Instead it stores a marker called a **whiteout**: an empty file with `.wh.` in front of the name. To delete `app.conf`, the new layer holds `.wh.app.conf`. In the finished stack, both are hidden." },
+    { "id": "d-metadata", "type": "heading", "text": "Small changes can copy whole files" },
+    { "id": "d-metadata-text", "type": "paragraph", "text": "Copy-on-write works on whole files. Changing only the owner or permissions of a large file can copy all of it into the new layer." },
+    { "id": "d-store", "type": "heading", "text": "Where layers are kept" },
+    { "id": "d-store-text", "type": "paragraph", "text": "New installs of Docker Engine 29 and later keep images in the **containerd image store**. If you upgraded from an older version, you stay on the older `overlay2` storage until you switch. Layers work the same way in both, but the new store also keeps a compressed copy of each one, so it uses more disk space." },
+    { "id": "d-store-check", "type": "terminal", "entries": [
+      { "command": "docker info -f '{{ .DriverStatus }}'", "output": "[[driver-type io.containerd.snapshotter.v1]]" }
+    ] },
+    { "id": "d-store-note", "type": "paragraph", "text": "This output means you are on the new store." }
+  ],
+  "quiz": [
+    { "id": "q-share", "type": "single", "prompt": "You start three containers from one image. What does each one get of its own?", "explanation": "All three share the image's read-only layers. Each adds only its own thin writable layer.",
+      "options": [
+        { "id": "layer", "text": "One thin writable layer", "explanation": "Right. Everything else is shared.", "correct": true },
+        { "id": "copy", "text": "A full copy of the image", "explanation": "Nothing is copied at the start. A file is copied only when a container changes it." },
+        { "id": "nothing", "text": "Nothing, they all write to the image", "explanation": "The image is read-only, so containers can't write to it." }
+      ] },
+    { "id": "q-order", "type": "order", "prompt": "Put these lines in the order that makes rebuilds fastest after you edit your code.", "explanation": "What changes least goes first. The install comes after the dependency list it needs and before the code that changes all the time.",
+      "items": [
+        { "id": "from", "text": "`FROM node:22`" },
+        { "id": "list", "text": "`COPY package.json package-lock.json ./`" },
+        { "id": "install", "text": "`RUN npm ci`" },
+        { "id": "source", "text": "`COPY src ./src`" }
+      ] },
+    { "id": "q-history", "type": "complete", "prompt": "Complete the command that lists an image's layers and their sizes.", "explanation": "`docker image history` shows one row per instruction, with the newest at the top.", "template": "docker image ___ todo-app", "accepted": ["history"] },
+    { "id": "q-write", "type": "tapDiagram", "prompt": "A running container edits a file that came from the base image. Where is the change saved?", "explanation": "The file is copied up into the container's writable layer and changed there. The layers below stay as they were.",
+      "visual": {
+        "kind": "layers", "mode": "stack", "title": "A running container",
+        "alt": "Four layers from bottom to top: base image, dependencies, your code and the writable layer.",
+        "layers": [
+          { "id": "base", "label": "Base image", "tone": "storage" },
+          { "id": "deps", "label": "Dependencies", "tone": "storage" },
+          { "id": "code", "label": "Your code", "tone": "storage" },
+          { "id": "rw", "label": "Writable layer", "tone": "compute" }
+        ] },
+      "correct": ["rw"],
+      "notes": {
+        "base": "The file came from here, but this layer is read-only.",
+        "deps": "This layer is read-only too. It was finished when the image was built.",
+        "code": "This is still part of the image, so it is read-only."
+      } },
+    { "id": "q-shrink", "type": "diagnose", "prompt": "The `rm` line was added to make this image smaller, but the size didn't drop. Why?", "explanation": "Each `RUN` makes its own layer. To keep the files out of the image, delete them in the same `RUN` that creates them.",
+      "evidence": [
+        { "command": "cat Dockerfile", "output": "FROM ubuntu:22.04\nCOPY . /app\nRUN make /app\nRUN rm -r $HOME/.cache\nCMD python /app/app.py" }
+      ],
+      "options": [
+        { "id": "earlier", "text": "The files are still in an earlier layer", "explanation": "Right. The `rm` line only hides them.", "correct": true },
+        { "id": "force", "text": "`rm` needs the `-f` option", "explanation": "`-f` changes what `rm` complains about. The earlier layer would still hold the files." },
+        { "id": "run", "text": "The image shrinks once you run it", "explanation": "Running a container never changes its image." }
+      ] }
+  ],
+  "cards": [
+    { "id": "c-image", "front": "What is an image made of?", "back": "A stack of read-only layers. Each holds the file changes from one build step." },
+    { "id": "c-write", "front": "Where do a container's changes go, and when are they lost?", "back": "Into its own writable layer. They are lost when the container is removed, not when it stops." },
+    { "id": "c-cow", "front": "What is copy-on-write?", "back": "A file from the image is copied into the container's layer the first time the container changes it." },
+    { "id": "c-order", "front": "Why copy the dependency list before the code?", "back": "So that editing code doesn't repeat the install. Once a step runs again, so does every step after it." },
+    { "id": "c-rm", "front": "Why doesn't `rm` in a later step make an image smaller?", "back": "The layer that added the file is still in the image. Delete it in the same `RUN` instead." }
+  ],
+  "sources": [
+    { "id": "s-guide", "title": "Docker: How image layers and the build cache work", "url": "https://docs.docker.com/learn/content/how-image-layers-and-the-build-cache-work/", "version": "21 October 2026", "checked": "2027-01-01" },
+    { "id": "s-drivers", "title": "Docker: Storage drivers", "url": "https://docs.docker.com/engine/storage/drivers/", "checked": "2027-01-01" },
+    { "id": "s-cache", "title": "Docker: Build cache", "url": "https://docs.docker.com/build/cache/", "checked": "2027-01-01" },
+    { "id": "s-history", "title": "Docker: docker image history", "url": "https://docs.docker.com/reference/cli/docker/image/history/", "checked": "2027-01-01" },
+    { "id": "s-run", "title": "Docker: docker container run", "url": "https://docs.docker.com/reference/cli/docker/container/run/", "checked": "2027-01-01" },
+    { "id": "s-best", "title": "Docker: Building best practices", "url": "https://docs.docker.com/build/building/best-practices/", "checked": "2027-01-01" },
+    { "id": "s-containerd", "title": "Docker: containerd image store", "url": "https://docs.docker.com/engine/storage/containerd/", "version": "Docker Engine 29", "checked": "2027-01-01" },
+    { "id": "s-oci", "title": "OCI image specification: layers", "url": "https://github.com/opencontainers/image-spec/blob/main/layer.md", "checked": "2027-01-01" }
+  ]
+}

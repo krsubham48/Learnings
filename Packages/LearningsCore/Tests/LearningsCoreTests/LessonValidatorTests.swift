@@ -196,6 +196,18 @@ import Testing
         }
     }
 
+    @Test func imagesAndLayersIsValid() throws {
+        let ref = try #require(Self.sample.topic.lessons.first)
+        #expect(ref.id == "images-and-layers" && ref.essential && ref.minutes == 8)
+        let lesson = try Self.sampleLesson(ref.id)
+        #expect(LessonValidator.issues(in: lesson, ref: ref, mediaFolder: Self.sample.mediaFolder) == [])
+        for visual in lesson.visuals {
+            for width in [361, 680] as [CGFloat] { #expect(VisualFit.issues(visual, width: width, scale: 1) == [], "\(visual.title) at \(width)") }
+        }
+        #expect(lesson.quiz.map(\.body.typeName) == ["single", "order", "complete", "tapDiagram", "diagnose"])
+        #expect(lesson.cards.count == 5)
+    }
+
     @Test func galleryCoversEveryBlockVisualAndQuestionType() throws {
         let blocks = try Self.sampleLesson("gallery-blocks"), visuals = try Self.sampleLesson("gallery-visuals")
         #expect(Set(blocks.readingBlocks.map(\.content.typeName)) == Set(FormatTests.blocks.map(\.0)))

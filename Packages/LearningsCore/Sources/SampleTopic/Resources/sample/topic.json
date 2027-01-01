@@ -8,6 +8,13 @@
       "id": "basics",
       "modules": [
         {
+          "id": "images-and-containers",
+          "title": "Images and containers",
+          "lessons": [
+            { "id": "images-and-layers", "title": "Images, layers and the writable layer", "minutes": 8, "essential": true }
+          ]
+        },
+        {
           "id": "gallery",
           "title": "Gallery",
           "lessons": [

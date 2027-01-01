@@ -30,11 +30,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.krsubham48.learnings
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education
-  # Tests AppModel on its own, so running them never opens the app or touches real progress.
+  # Tests the model and its views on their own, so running them never opens the app or touches real progress.
   LearningsMacTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [MacTests, Mac/AppModel.swift]
+    sources: [MacTests, Mac/AppModel.swift, Mac/SidebarView.swift, Mac/ReaderView.swift]
     dependencies: *packages
     settings:
       base:
