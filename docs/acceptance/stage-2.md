@@ -12,6 +12,8 @@ Claude found the sources, listed everything they teach and planned 101 lessons i
 | Is there something you don't want? | |
 | Are the right lessons marked as essential? | |
 
+**Verdict, 2027-01-01: good.** No changes to the plan.
+
 ## 2. The first lesson
 
 Read it from start to finish and do the quiz. Then look at the estimate for the other 100 lessons, and decide whether they should be written like this.
@@ -23,6 +25,10 @@ Read it from start to finish and do the quiz. Then look at the estimate for the 
 | Do the pictures help? | |
 | Is the estimate acceptable? | |
 
+**Checked 2027-01-01** before you read it: of its 25 claims, the fact check supported 23 and corrected 2. Fourteen of the riskiest were looked up again by hand on the original pages, and all were right.
+
 ## 3. The window
 
 Close the window and click the Dock icon. The window should come back, and research should go on in between.
+
+**Checked 2027-01-01** by the automatic real-app test: the app keeps running without its window, and the window comes back.
