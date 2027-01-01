@@ -29,7 +29,7 @@
       "steps": [
         { "caption": "The client knows one stable address: the Service.", "highlight": ["service"], "moves": [{ "edge": "in", "label": "GET /" }] },
         { "caption": "The Service passes the request to one pod that is ready.", "highlight": ["pod-a"], "moves": [{ "edge": "to-a", "label": "GET /" }] },
-        { "caption": "Pod A stops being ready, so it gets no new requests.", "hide": ["to-a"], "relabel": [{ "id": "pod-a", "label": "Not ready" }], "highlight": ["pod-a"] },
+        { "caption": "Pod A stops being ready, so it gets no new requests.", "hide": ["to-a"], "relabel": [{ "id": "pod-a", "label": "A: not ready" }], "highlight": ["pod-a"] },
         { "caption": "The client notices nothing. The next request goes to Pod B.", "highlight": ["pod-b"], "moves": [{ "edge": "in", "label": "GET /" }, { "edge": "to-b", "label": "GET /" }] }
       ]
     } },

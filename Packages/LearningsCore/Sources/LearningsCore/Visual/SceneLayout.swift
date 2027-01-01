@@ -107,7 +107,15 @@ private struct Builder {
 
     private func place(_ items: [SceneItem]) -> Placed {
         let bands = Dictionary(grouping: items, by: \.rank).sorted { $0.key < $1.key }.map(\.value)
-        let placedBands = bands.map { band in band.map { (item: $0, placed: box($0)) } }
+        let placedBands = bands.map { band in
+            var boxes = band.map { (item: $0, placed: box($0)) }
+            if isHorizontal {
+                // Boxes stacked on top of each other look tidier when they are equally wide.
+                let widest = boxes.filter(\.item.children.isEmpty).map(\.placed.size.width).max() ?? 0
+                for index in boxes.indices where boxes[index].item.children.isEmpty { boxes[index].placed.size.width = widest }
+            }
+            return boxes
+        }
         func mainSize(_ size: CGSize) -> CGFloat { isHorizontal ? size.width : size.height }
         func crossSize(_ size: CGSize) -> CGFloat { isHorizontal ? size.height : size.width }
 
@@ -199,6 +207,13 @@ private struct Builder {
                 + sample(at(main: end + 12, cross: lane), at(main: end, cross: lane), at(main: end, cross: lane), at(main: end, cross: bCross.upperBound))
         }
         if bMain.lowerBound >= aMain.upperBound {
+            let (from, to) = (middle(aCross), middle(bCross))
+            let shared = (from + to) / 2
+            if abs(from - to) < 16, aCross.contains(shared), bCross.contains(shared) {
+                // Nearly lined up: a straight arrow looks better than one with a small kink.
+                return sample(at(main: aMain.upperBound, cross: shared), at(main: aMain.upperBound, cross: shared),
+                              at(main: bMain.lowerBound, cross: shared), at(main: bMain.lowerBound, cross: shared))
+            }
             let (start, end) = (at(main: aMain.upperBound, cross: middle(aCross)), at(main: bMain.lowerBound, cross: middle(bCross)))
             let half = (aMain.upperBound + bMain.lowerBound) / 2
             return sample(start, at(main: half, cross: middle(aCross)), at(main: half, cross: middle(bCross)), end)

@@ -106,6 +106,18 @@ import Testing
         #expect(path.points.first!.x == layout.frames["a"]!.maxX && path.points.last!.x == layout.frames["b"]!.minX)
     }
 
+    @Test func nearlyLinedUpBoxesJoinStraight() throws {
+        let path = try #require(Self.layout(Self.service, 680).edges.first { $0.id == "client-service" })
+        let ys = path.points.map(\.y)
+        #expect(ys.max()! - ys.min()! < 0.001, "the group title pushes the Service a little lower than the client")
+    }
+
+    @Test func stackedBoxesShareAWidth() {
+        let scene = Self.scene(Self.box("a", 0, "Pod") + "," + Self.box("b", 0, "Container runtime"))
+        let frames = Self.layout(scene, 680).frames
+        #expect(frames["a"]!.width == frames["b"]!.width)
+    }
+
     @Test func movingAlongAnEdgeIsEven() {
         let path = EdgePath(id: "e", points: [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 100, y: 0)], labelFrame: nil)
         #expect(path.point(at: 0) == CGPoint(x: 0, y: 0))
