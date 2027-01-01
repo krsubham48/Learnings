@@ -21,7 +21,7 @@
 - Every step saves its result before the next starts. A lesson is at most sent back twice, then marked "needs attention", never hidden.
 - Nothing after the syllabus starts until you press Start. Nothing after the pilot lesson starts until you press Continue.
 - Labs are not in this stage. Nor are search, review, the placement check or the essentials path; don't show controls for them.
-- Automated tests never call the real `claude`. **Real runs while building are capped at 12 before the Docker pilot, and stop if the weekly figure reaches 65%.** Each is noted in the ledger with its cost.
+- Automated tests never call the real `claude`. **Real runs with `opus` or `sonnet` are capped at 12 before the Docker pilot, and stop if the weekly figure reaches 65%.** Each is noted in the ledger with its cost. The few tiny `haiku` test runs are not counted.
 
 ## Claude CLI facts (tested on this Mac, 2027-01-01)
 
@@ -253,6 +253,7 @@ extension Syllabus { func issues() -> [ValidationIssue]
   mutating func remove(lesson: String); mutating func add(_: PlannedLesson, to module: String)
   mutating func move(lesson: String, to module: String, at: Int); mutating func setEssential(_: Bool, lesson: String)
   func topic(id: String) -> Topic }
+struct Models: Codable, Equatable, Sendable { var writing = "opus"; var sources = "sonnet" }   // writing: also syllabus, checks, gaps
 struct Steps: Sendable { init(claude: any ClaudeRunning, models: Models, store: JobStore, today: String)
   func collect(topic: String, focus: String) async throws -> Syllabus       // sources and items only
   func arrange(_: Syllabus) async throws -> Syllabus }
@@ -264,7 +265,7 @@ struct Steps: Sendable { init(claude: any ClaudeRunning, models: Models, store: 
 
 - [ ] **Step 1: Failing tests.** One per rule above; `removingALessonCleansDependenciesAndMarksItsItemsLeftOut`; `faultsGoBackToClaudeAtMostTwice` (fake Claude returns an uncovered item twice, then a good answer; the second prompt contains the exact fault); `topicFileMatchesTheSyllabus`.
 - [ ] **Step 2–4:** Fail, implement, pass.
-- [ ] **Step 5: Real run**, counted: `swift run --package-path Packages/LearningsEngine learn syllabus Docker`. Compare its checklist by hand with the contents pages of Docker docs, the OCI specs and the DCA outline. Expected: no top-level section is missing without a reason. Adjust the prompt at most twice. This result is kept and becomes the syllabus you review.
+- [ ] **Step 5: Real run**, at most 6 of the 12 (collect and arrange, up to three times): `swift run --package-path Packages/LearningsEngine learn syllabus Docker`. Compare its checklist by hand with the contents pages of Docker docs, the OCI specs and the DCA outline. Expected: no top-level section is missing without a reason. Adjust the prompt at most twice. This result is kept and becomes the syllabus you review.
 - [ ] **Step 6:** Commit `feat: syllabus from official sources`.
 
 ### Task 7: Lesson steps
@@ -284,11 +285,11 @@ struct CommonsImages: Sendable { init(load: @Sendable (URLRequest) async throws 
 
 **Rules in code, not left to Claude:** the lesson's id, format version and `checked` dates are set by us; every link in a lesson must be in the source notes, or be a page the fact check names, otherwise it goes back as a fault; unchanged questions and cards keep their old ids on a rewrite; image files come only from Wikimedia Commons, where the licence can be read by a program (public domain, CC0, CC BY, CC BY-SA), at most 1600 pixels wide, and the file must really open as an image.
 
-**What the prompts must say:** *Style (shared):* the hand-written lesson "Images, layers and the writable layer" is included as the standard to match; short sentences; define a word before using it; real commands with real output; no filler, no hype, no "in this lesson we will"; say what breaks and how you would notice. *Write:* only the facts in the notes; if the notes don't support it, leave it out; at least one visual that shows the idea moving, not decoration; list any picture you wanted but no type could show. *Fact check:* you did not write this; open the sources again; go through every claim, command, number and label; correct it or remove it; never add new claims.
+**What the prompts must say:** *Style (shared):* the hand-written lesson "Images, layers and the writable layer" is included as the standard to match; short sentences; define a word before using it; real commands with real output; no filler, no hype, no "in this lesson we will"; say what breaks and how you would notice. *Sources:* rank official docs and standards first, then maintainers and original authors, then respected books, courses and talks, then the rest; a talk counts only when its transcript can be read; every fact carries its link; say what could not be found. *Write:* only the facts in the notes; if the notes don't support it, leave it out; at least one visual that shows the idea moving, not decoration; list any picture you wanted but no type could show. *Fact check:* you did not write this; open the sources again; go through every claim, command, number and label; correct it or remove it; never add new claims.
 
 - [ ] **Step 1: Failing tests.** `formatFaultsGoBackWithExactMessages`; `afterTwoRepairsTheLessonIsKeptWithItsIssues`; `aLinkOutsideTheNotesIsAFault`; `rewritingKeepsIdsOfUnchangedQuestions`; `factCheckMayReplaceTheLessonButNotItsId`; `aCheckedLessonIsCheckedForFormatAgain`; `wishesAreCollected`. Images, against recorded replies: saves with credit and licence; refuses an unknown licence; refuses a file that is not an image; a failed download leaves the lesson without the image, not broken.
 - [ ] **Step 2–4:** Fail, implement, pass. Requests to Commons say `Learnings/0.1 (personal study app)` and nothing about you.
-- [ ] **Step 5: Real trial**, counted, at most 5 runs: research and write "Images, layers and the writable layer" from scratch, without showing it that lesson's own text as the example (use the gallery text instead for this trial). Draw it with the stage 1 snapshot tool and compare with the hand-written one: accuracy, length, visual, quiz. Write both findings in the ledger and adjust the prompts at most twice.
+- [ ] **Step 5: Real trial**, counted, at most 5 of the 12: research and write "Images, layers and the writable layer" from scratch, without showing it that lesson's own text as the example (use the gallery text instead for this trial). Draw it with the stage 1 snapshot tool and compare with the hand-written one: accuracy, length, visual, quiz. Write both findings in the ledger and adjust the prompts at most twice.
 - [ ] **Step 6:** Commit `feat: write and fact-check lessons`.
 
 ### Task 8: Gap check
