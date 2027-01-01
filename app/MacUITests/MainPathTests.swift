@@ -12,7 +12,7 @@ import XCTest
         let row = app.descendants(matching: .any)["lesson-gallery-visuals"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20))
         row.click()
-        XCTAssertTrue(app.staticTexts["Every visual"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor(app.staticTexts["lesson-title"], toRead: "Every visual"))
 
         // The arrow keys step the visual that is on screen.
         let step = app.staticTexts.matching(identifier: "visual-step").firstMatch
@@ -31,7 +31,8 @@ import XCTest
         app.typeKey(.leftArrow, modifierFlags: [])
         XCTAssertEqual(text(step), "2 of 4")
         app.typeKey(.return, modifierFlags: [])
-        XCTAssertTrue(app.staticTexts["Correct"].firstMatch.waitForExistence(timeout: 5))
+        let correct = NSPredicate(format: "value BEGINSWITH 'Correct' OR label BEGINSWITH 'Correct'")
+        XCTAssertTrue(app.staticTexts.matching(correct).firstMatch.waitForExistence(timeout: 5))
 
         let done = app.buttons["mark-done"]
         for _ in 0..<40 where !done.isHittable { reader.scroll(byDeltaX: 0, deltaY: -400) }

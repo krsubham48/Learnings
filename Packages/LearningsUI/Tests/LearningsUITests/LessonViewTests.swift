@@ -87,4 +87,11 @@ import Testing
             }
         }
     }
+
+    @Test(arguments: [0.9, 1.5] as [CGFloat]) func lessonFitsAtEveryTextSize(scale: CGFloat) throws {
+        let view = LessonView(
+            model: page("images-and-layers"), breadcrumb: "Docker (sample) › Basics › Images and containers", mediaFolder: nil,
+            onRead: {}, onQuizFinished: { _, _ in })
+        #expect(try snapshot(view, "lesson-size", width: 680, scale: scale)[.light]!.size.width <= 680)
+    }
 }
