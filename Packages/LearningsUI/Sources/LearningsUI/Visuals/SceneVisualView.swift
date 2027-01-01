@@ -8,8 +8,8 @@ struct SceneVisualView: View {
     var scene: SceneVisual
     var relabels: [Relabel]
     var state: VisualState
-    /// Changes with every step, so a move plays again when its step comes back.
-    var step: Int
+    /// Changes when the movement should start from the beginning. Nothing moves while it is nil.
+    var motion: VisualMotion?
     var onTap: ((String) -> Void)?
 
     var body: some View {
@@ -27,26 +27,29 @@ struct SceneVisualView: View {
                         .stroke(isLit ? Color.primary : Tone.neutral.color, style: StrokeStyle(
                             lineWidth: isLit ? 2.2 : 1.4, lineCap: .round, lineJoin: .round, dash: edge.dashed ? [5, 4] : []))
                         .opacity(state.visible.contains(edge.id) ? 1 : 0)
+                        .allowsHitTesting(false)
                 }
                 ForEach(allItems.filter(\.children.isEmpty)) { box($0, layout.frames[$0.id] ?? .zero) }
                 ForEach(Array(zip(scene.edges, layout.edges)), id: \.0.id) { edge, path in
                     if let frame = path.labelFrame {
-                        Text(state.labels[edge.id] ?? edge.label ?? "")
+                        let label = state.labels[edge.id] ?? edge.label ?? ""
+                        Text(label)
                             .visual(.edge)
                             .foregroundStyle(.secondary)
-                            .frame(width: frame.width, height: frame.height)
                             .background(Color.page)
+                            .frame(width: frame.width, height: frame.height)
                             .offset(x: frame.minX, y: frame.minY)
-                            .opacity(state.visible.contains(edge.id) ? 1 : 0)
+                            .opacity(state.visible.contains(edge.id) && !label.isEmpty ? 1 : 0)
+                            .allowsHitTesting(false)
                     }
                 }
-                if !reduceMotion {
+                if !reduceMotion, let motion {
                     ForEach(Array(state.moves.enumerated()), id: \.offset) { order, move in
                         if let path = layout.edges.first(where: { $0.id == move.edge }) {
                             MovingDot(path: path, label: move.label, reverse: move.reverse, delay: Double(order) * 0.9)
                         }
                     }
-                    .id(step)
+                    .id(motion)
                 }
             }
             .frame(width: layout.size.width, height: layout.size.height, alignment: .topLeading)
@@ -71,6 +74,7 @@ struct SceneVisualView: View {
                     .padding(.top, 6)
                     .padding(.leading, VisualMetrics.groupPadding)
             }
+            .tappable(item.id, label: state.labels[item.id] ?? item.label, onTap)
             .placed(frame)
             .opacity(state.visible.contains(item.id) ? 1 : 0)
     }

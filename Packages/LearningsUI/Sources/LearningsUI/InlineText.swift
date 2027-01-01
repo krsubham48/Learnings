@@ -1,3 +1,4 @@
+import LearningsCore
 import SwiftUI
 
 /// A run of lesson text with bold, italics, `code` and web links.
@@ -30,7 +31,7 @@ public struct InlineText: View {
                 text[run.range].font = .system(size: size * 0.92, design: .monospaced)
                 text[run.range].backgroundColor = Color.primary.opacity(0.08)
             }
-            if let link = run.link, link.scheme != "https" {
+            if let link = run.link, !link.isWeb {
                 text[run.range].link = nil
             }
         }

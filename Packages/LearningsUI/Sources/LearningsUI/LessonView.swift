@@ -15,7 +15,12 @@ public enum PageKey: Sendable { case left, right, space }
     /// While the person types, keys belong to the text field.
     public var isTyping = false
     let quiz: QuizModel
+    /// Called once, when the lesson has been read.
+    @ObservationIgnored public var onRead: (() -> Void)?
+    /// Called with the number of right answers and of questions.
+    @ObservationIgnored public var onQuizFinished: ((Int, Int) -> Void)?
 
+    @ObservationIgnored private var wasRead = false
     @ObservationIgnored private let visualOrder: [String]
     @ObservationIgnored private var inView: Set<String> = []
     @ObservationIgnored private var touched: String?
@@ -26,9 +31,10 @@ public enum PageKey: Sendable { case left, right, space }
         quiz = QuizModel(questions: lesson.quiz)
         var players: [String: VisualPlayerModel] = [:]
         var order: [String] = []
+        let narration = NarrationSetting()
         for block in lesson.readingBlocks {
             guard case .visual(let visual) = block.content, players[block.id] == nil else { continue }
-            players[block.id] = VisualPlayerModel(visual: visual, narrator: narrator)
+            players[block.id] = VisualPlayerModel(visual: visual, narrator: narrator, narration: narration)
             order.append(block.id)
         }
         self.players = players
@@ -52,6 +58,18 @@ public enum PageKey: Sendable { case left, right, space }
         return true
     }
 
+    /// Reaching the quiz means the lesson above it has been read.
+    func reachedQuiz() {
+        guard !wasRead else { return }
+        wasRead = true
+        onRead?()
+    }
+
+    func quizFinished(correct: Int, total: Int) {
+        reachedQuiz()
+        onQuizFinished?(correct, total)
+    }
+
     public func stopAll() {
         for player in players.values { player.stop() }
     }
@@ -61,17 +79,21 @@ public enum PageKey: Sendable { case left, right, space }
         pickActive()
     }
 
+    /// Nothing of the visual is on screen any more.
+    func visualLeft(_ id: String) {
+        inView.remove(id)
+        if touched == id { touched = nil }
+        pickActive()
+    }
+
+    /// The last visual clicked has the keys until it leaves the screen, even when only part of it shows.
     func touch(_ id: String) {
         touched = id
         pickActive()
     }
 
     private func pickActive() {
-        if let touched, inView.contains(touched) {
-            activeVisual = touched
-        } else {
-            activeVisual = visualOrder.first(where: inView.contains)
-        }
+        activeVisual = touched ?? visualOrder.first(where: inView.contains)
     }
 }
 
@@ -80,20 +102,12 @@ public struct LessonView: View {
     private let model: LessonPageModel
     private let breadcrumb: String
     private let mediaFolder: URL?
-    private let onRead: () -> Void
-    private let onQuizFinished: (Int, Int) -> Void
     @State private var isDeeperOpen = false
-    @State private var wasRead = false
 
-    public init(
-        model: LessonPageModel, breadcrumb: String, mediaFolder: URL?,
-        onRead: @escaping () -> Void, onQuizFinished: @escaping (Int, Int) -> Void
-    ) {
+    public init(model: LessonPageModel, breadcrumb: String, mediaFolder: URL?) {
         self.model = model
         self.breadcrumb = breadcrumb
         self.mediaFolder = mediaFolder
-        self.onRead = onRead
-        self.onQuizFinished = onQuizFinished
     }
 
     public var body: some View {
@@ -159,6 +173,8 @@ public struct LessonView: View {
             .contentShape(.rect)
             .simultaneousGesture(TapGesture().onEnded { model.touch(block.id) })
             .onScrollVisibilityChange(threshold: 0.6) { model.visual(block.id, isInView: $0) }
+            .onScrollVisibilityChange(threshold: 0.01) { if !$0 { model.visualLeft(block.id) } }
+            .onDisappear { model.visualLeft(block.id) }
         } else {
             BlockView(block, mediaFolder: mediaFolder)
         }
@@ -190,13 +206,8 @@ public struct LessonView: View {
             Text("Check yourself")
                 .reading(.section)
                 .accessibilityAddTraits(.isHeader)
-                // Reaching the quiz means the lesson above it has been read.
-                .onScrollVisibilityChange(threshold: 0.5) { isVisible in
-                    guard isVisible, !wasRead else { return }
-                    wasRead = true
-                    onRead()
-                }
-            QuizView(model: model.quiz, onFinish: onQuizFinished)
+                .onScrollVisibilityChange(threshold: 0.5) { if $0 { model.reachedQuiz() } }
+            QuizView(model: model.quiz, onFinish: model.quizFinished)
         }
     }
 
@@ -205,7 +216,7 @@ public struct LessonView: View {
             Text("Sources").reading(.heading).accessibilityAddTraits(.isHeader)
             ForEach(model.lesson.sources) { source in
                 VStack(alignment: .leading, spacing: 2) {
-                    Link(source.title, destination: source.url).reading(.body).foregroundStyle(Color.appAccent)
+                    WebLink(title: source.title, url: source.url).reading(.body)
                     Text([source.version, "checked \(source.checked)"].compactMap(\.self).joined(separator: ", "))
                         .reading(.small).foregroundStyle(.secondary)
                 }

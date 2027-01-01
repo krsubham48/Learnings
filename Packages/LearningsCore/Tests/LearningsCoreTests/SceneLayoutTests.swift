@@ -125,4 +125,13 @@ import Testing
         #expect(path.point(at: 1) == CGPoint(x: 100, y: 0))
         #expect(path.point(at: 7) == CGPoint(x: 100, y: 0))
     }
+
+    @Test(arguments: ["SYN", nil] as [String?], [361, 680] as [CGFloat])
+    func arrowLabelsHaveRoomForLaterOnes(first: String?, width: CGFloat) throws {
+        let scene = Self.scene([Self.box("a", 0), Self.box("b", 1)].joined(separator: ","), Self.edge("a", "b", label: first))
+        let layout = SceneLayout.make(scene, relabels: [Relabel(id: "a-b", label: "retransmitted SYN")], width: width, scale: 1)
+        let label = try #require(layout.edges[0].labelFrame)
+        #expect(label.width >= textSize("retransmitted SYN", .edge, scale: 1, maxWidth: .greatestFiniteMagnitude).width)
+        #expect(!label.intersects(layout.frames["a"]!) && !label.intersects(layout.frames["b"]!))
+    }
 }

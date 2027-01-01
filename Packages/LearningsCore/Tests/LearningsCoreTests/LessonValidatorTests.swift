@@ -127,6 +127,19 @@ import Testing
         Case("how[1].visual", "'n' points outside the code") {
             $0.how[1] = visual(#""kind":"codeWalk","language":"bash","code":"ls","notes":[{"id":"n","from":1,"to":2,"text":"T"}]"#)
         },
+        // Questions that could never be answered
+        Case("quiz[0]", "'n' can't be tapped") {
+            $0.quiz[0] = question(#""type":"tapDiagram","visual":{"title":"T","alt":"A","kind":"codeWalk","language":"bash","code":"ls","notes":[{"id":"n","from":1,"to":1,"text":"T"}]},"correct":["n"]"#)
+        },
+        Case("quiz[0]", "'e' can't be tapped") {
+            $0.quiz[0] = question(#""type":"tapDiagram","visual":{"title":"T","alt":"A","kind":"scene","items":[{"id":"a","label":"A","rank":0},{"id":"b","label":"B","rank":1}],"edges":[{"id":"e","from":"a","to":"b"}]},"correct":["e"]"#)
+        },
+        Case("quiz[0]", "'r' can't be tapped") {
+            $0.quiz[0] = question(#""type":"tapDiagram","visual":{"title":"T","alt":"A","kind":"chart","form":"line","xLabel":"x","yLabel":"y","series":[{"id":"s","label":"S","points":[{"x":0,"y":0},{"x":1,"y":1}]}],"rules":[{"id":"r","label":"R","y":1}]},"correct":["r"]"#)
+        },
+        Case("quiz[0]", "'b' is hidden") {
+            $0.quiz[0] = question(#""type":"tapDiagram","visual":{"title":"T","alt":"A","kind":"layers","mode":"stack","layers":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"steps":[{"caption":"1"},{"caption":"2","show":["b"]}]},"correct":["b"]"#)
+        },
         // Code, tables, media
         Case("example[0]", "line 9") { $0.example[0] = try! decode(Block.self, #"{"id":"x1","type":"code","language":"bash","code":"ls","highlight":[9]}"#) },
         Case("pitfalls[0]", "row 1 has 1") { $0.pitfalls[0].content = .table(TableBlock(header: ["A", "B"], rows: [["1"]])) },
@@ -201,9 +214,7 @@ import Testing
         #expect(ref.id == "images-and-layers" && ref.essential && ref.minutes == 8)
         let lesson = try Self.sampleLesson(ref.id)
         #expect(LessonValidator.issues(in: lesson, ref: ref, mediaFolder: Self.sample.mediaFolder) == [])
-        for visual in lesson.visuals {
-            for width in [361, 680] as [CGFloat] { #expect(VisualFit.issues(visual, width: width, scale: 1) == [], "\(visual.title) at \(width)") }
-        }
+        for width in [361, 680] as [CGFloat] { #expect(VisualFit.issues(in: lesson, width: width, scale: 1) == []) }
         #expect(lesson.quiz.map(\.body.typeName) == ["single", "order", "complete", "tapDiagram", "diagnose"])
         #expect(lesson.cards.count == 5)
     }

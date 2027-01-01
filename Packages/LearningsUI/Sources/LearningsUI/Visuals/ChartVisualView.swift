@@ -42,7 +42,9 @@ struct ChartVisualView: View {
         if content.form == .bar {
             Chart { bars; rules }
         } else {
-            Chart { lines; rules }.chartXScale(domain: xDomain)
+            Chart { lines; rules }
+                // The space keeps the first and last dot inside the chart and off the numbers.
+                .chartXScale(domain: xDomain, range: .plotDimension(padding: 8))
         }
     }
 

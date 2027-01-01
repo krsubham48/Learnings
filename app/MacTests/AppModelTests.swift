@@ -87,4 +87,31 @@ import Testing
         try await store.append(ProgressEvent(device: "mac", lesson: LessonKey(topic: "old", lesson: "gone"), action: .opened))
         #expect(await model().page != nil)
     }
+
+    @Test func aFailedSaveIsTriedAgain() async throws {
+        let model = await model()
+        model.selection = Self.visuals
+        await model.saved()
+        let file = folder.appending(path: "progress.jsonl")
+        try FileManager.default.setAttributes([.posixPermissions: 0o400], ofItemAtPath: file.path)
+        model.record(.markedDone)
+        await model.saved()
+        #expect(model.saveProblem != nil)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        model.selection = Self.blocks
+        await model.saved()
+        #expect(model.saveProblem == nil)
+        #expect(await self.model().status(of: Self.visuals) == .done, "the earlier change must not be lost")
+    }
+
+    @Test func aLessonWithMissingPartsSaysSo() async throws {
+        let topic = folder.appending(path: "Topics/t")
+        try FileManager.default.createDirectory(at: topic.appending(path: "lessons"), withIntermediateDirectories: true)
+        let json = #"{"formatVersion":1,"id":"t","title":"A topic","summary":"S","levels":[{"id":"basics","modules":[{"id":"m","title":"M","lessons":[{"id":"a","title":"A","minutes":5}]}]}]}"#
+        try Data(json.utf8).write(to: topic.appending(path: "topic.json"))
+        try Data(#"{"formatVersion":1,"id":"a","point":"P"}"#.utf8).write(to: topic.appending(path: "lessons/a.json"))
+        let model = await model()
+        #expect(model.attention(for: LessonKey(topic: "t", lesson: "a")).contains { $0.contains("example") })
+        #expect(model.attention(for: Self.visuals).isEmpty)
+    }
 }

@@ -5,7 +5,7 @@ import SwiftUI
 struct VisualCanvas: View {
     var visual: Visual
     var state: VisualState
-    var step = 0
+    var motion: VisualMotion?
     var onTap: ((String) -> Void)?
 
     var body: some View {
@@ -13,12 +13,12 @@ struct VisualCanvas: View {
         Group {
             switch visual.kind {
             case .scene(let scene):
-                SceneVisualView(scene: scene, relabels: relabels, state: state, step: step, onTap: onTap)
+                SceneVisualView(scene: scene, relabels: relabels, state: state, motion: motion, onTap: onTap)
             case .sequence(let content): SequenceVisualView(content: content, state: state, onTap: onTap)
             case .layers(let content): LayersVisualView(content: content, state: state, onTap: onTap)
             case .tree(let content): TreeVisualView(content: content, state: state, onTap: onTap)
             case .grid(let content): GridVisualView(content: content, state: state, onTap: onTap)
-            case .timeline(let content): TimelineVisualView(content: content, state: state, onTap: onTap)
+            case .timeline(let content): TimelineVisualView(content: content, relabels: relabels, state: state, onTap: onTap)
             case .chart(let content): ChartVisualView(content: content, state: state, onTap: onTap)
             case .codeWalk(let content): CodeWalkView(content: content, state: state, onTap: onTap)
             }
@@ -55,8 +55,9 @@ public struct VisualPlayerView: View {
     }
 
     @ViewBuilder private var drawing: some View {
-        let canvas = VisualCanvas(visual: model.visual, state: model.state, step: model.index, onTap: onTapElement)
+        let canvas = VisualCanvas(visual: model.visual, state: model.state, motion: model.motion, onTap: onTapElement)
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: model.index)
+            .onScrollVisibilityChange(threshold: 0.5) { model.isSeen = $0 }
         if onTapElement == nil {
             canvas
                 .accessibilityElement(children: .ignore)

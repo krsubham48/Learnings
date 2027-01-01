@@ -68,7 +68,7 @@ private struct Checker {
     }
 
     mutating func link(_ url: URL, at path: String) {
-        require(url.scheme == "https", path, "links must start with https")
+        require(url.isWeb, path, "links must start with https")
     }
 
     // MARK: Whole lesson
@@ -131,10 +131,8 @@ private struct Checker {
 
     mutating func image(_ image: ImageBlock, at path: String) {
         require(!image.credit.isBlank && !image.licence.isBlank, path, "an image needs credit and licence")
-        guard !image.file.contains("/"), !image.file.hasPrefix(".") else {
-            return add(path, "'\(image.file)' must be a plain file name inside media")
-        }
-        let exists = mediaFolder.map { FileManager.default.fileExists(atPath: $0.appending(path: image.file).path) } ?? false
+        guard image.isInMedia else { return add(path, "'\(image.file)' must be a plain file name inside media") }
+        let exists = mediaFolder.flatMap(image.location).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         require(exists, path, "the image '\(image.file)' was not found in media")
     }
 
@@ -155,6 +153,14 @@ private struct Checker {
                 self.visual(visual, at: path + ".visual")
                 require(!correct.isEmpty, path, "needs a correct part")
                 known(correct + notes.keys.sorted(), in: visual, at: path)
+                let visible = visual.state(at: 0).visible
+                for id in correct where visual.elementIDs.contains(id) {
+                    if !visual.kind.tappableIDs.contains(id) {
+                        add(path, "'\(id)' can't be tapped in this kind of visual")
+                    } else if !visible.contains(id) {
+                        add(path, "'\(id)' is hidden at the first step, so nobody can tap it")
+                    }
+                }
             case .single, .multiple, .predict, .diagnose: break
             }
         }

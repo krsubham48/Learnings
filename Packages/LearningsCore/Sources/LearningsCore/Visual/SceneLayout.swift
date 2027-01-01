@@ -9,7 +9,7 @@ public struct SceneLayout: Equatable, Sendable {
     public var frames: [String: CGRect]
     public var edges: [EdgePath]
 
-    /// `relabels` are the labels boxes get in later steps, so room for them is there from the start.
+    /// `relabels` are the labels boxes and arrows get in later steps, so room for them is there from the start.
     public static func make(_ scene: SceneVisual, relabels: [Relabel], width: CGFloat, scale: CGFloat) -> SceneLayout {
         if width >= VisualMetrics.wideFrom {
             let layout = Builder(scene, relabels, isHorizontal: true, scale: scale).build()
@@ -83,8 +83,7 @@ private struct Builder {
             let lane = backward.firstIndex(of: edge.id).map { boxesEnd + 20 + CGFloat($0) * 22 }
             let points = route(from: a, to: b, lane: lane)
             var path = EdgePath(id: edge.id, points: points)
-            if let label = edge.label {
-                let text = textSize(label, .edge, scale: scale, maxWidth: .greatestFiniteMagnitude)
+            if let text = names(of: edge).map({ textSize($0, .edge, scale: scale, maxWidth: .greatestFiniteMagnitude) }).max(by: { $0.width < $1.width }) {
                 let middle = path.point(at: 0.5)
                 path.labelFrame = CGRect(x: middle.x - text.width / 2 - 4, y: middle.y - text.height / 2 - 1, width: text.width + 8, height: text.height + 2)
             }
@@ -173,15 +172,19 @@ private struct Builder {
             for child in item.children { claim(child, index) }
         }
         for (index, item) in items.enumerated() { claim(item, index) }
-        let labels = scene.edges.filter { edge in
+        let crossing = scene.edges.filter { edge in
             guard let from = owner[edge.from], let to = owner[edge.to] else { return false }
             return from != to && items[from].rank != items[to].rank
-        }.compactMap(\.label)
-        let widest = labels.map { textSize($0, .edge, scale: scale, maxWidth: .greatestFiniteMagnitude).width }.max() ?? 0
+        }.flatMap(names)
+        let widest = crossing.map { textSize($0, .edge, scale: scale, maxWidth: .greatestFiniteMagnitude).width }.max() ?? 0
         return max(M.bandGap, widest + 24)
     }
 
     // MARK: Arrows
+
+    private func names(of edge: SceneEdge) -> [String] {
+        [edge.label].compactMap(\.self) + (labels[edge.id] ?? [])
+    }
 
     private func main(_ frame: CGRect) -> ClosedRange<CGFloat> {
         isHorizontal ? frame.minX...frame.maxX : frame.minY...frame.maxY

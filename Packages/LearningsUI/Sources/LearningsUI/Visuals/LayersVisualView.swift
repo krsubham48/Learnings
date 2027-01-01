@@ -20,11 +20,11 @@ struct LayersVisualView: View {
                         .opacity(state.visible.contains(layer.id) ? 1 : 0)
                 }
             }
-            .frame(maxWidth: 420)
+            .frame(maxWidth: VisualMetrics.stackMaxWidth)
             .frame(maxWidth: .infinity)
         case .wrap:
             wrapped(content.layers[...])
-                .frame(maxWidth: 560)
+                .frame(maxWidth: VisualMetrics.wrapMaxWidth)
                 .frame(maxWidth: .infinity)
         }
     }

@@ -43,6 +43,10 @@ public enum VisualMetrics {
     public static let rowLabelWidth: CGFloat = 64
     public static let treeIndent: CGFloat = 18
     public static let wrapInset: CGFloat = 14
+    public static let stackMaxWidth: CGFloat = 420
+    public static let wrapMaxWidth: CGFloat = 560
+    /// Space between a question's border and what is in it.
+    public static let quizPadding: CGFloat = 20
 }
 
 private func frameLines(_ text: String, _ style: VisualText, scale: CGFloat, maxWidth: CGFloat) -> (framesetter: CTFramesetter, lines: [CTLine]) {

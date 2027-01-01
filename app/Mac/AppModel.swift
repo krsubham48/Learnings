@@ -11,6 +11,9 @@ import Observation
     private(set) var saveProblem: String?
     private var events: [ProgressEvent] = []
     private var summary = ProgressSummary(events: [])
+    /// Not on disk yet, oldest first.
+    private var unsaved: [ProgressEvent] = []
+    private var loadProblem: String?
 
     var selection: LessonKey? {
         didSet { if selection != oldValue { openSelection() } }
@@ -32,7 +35,8 @@ import Observation
         do {
             events = try await store.load()
         } catch {
-            saveProblem = "Your progress could not be read: \(error.localizedDescription)"
+            loadProblem = "Your progress could not be read: \(error.localizedDescription)"
+            saveProblem = loadProblem
         }
         summary = ProgressSummary(events: events)
         let lessons = allLessons
@@ -50,6 +54,11 @@ import Observation
     func ref(of key: LessonKey) -> LessonRef? { topic(of: key)?.topic.lessons.first { $0.id == key.lesson } }
 
     func state(of key: LessonKey) -> LessonState { topic(of: key)?.lessons[key.lesson] ?? .missing }
+
+    /// What is wrong with a lesson that opens but breaks a rule, in words for the person reading it.
+    func attention(for key: LessonKey) -> [String] {
+        (topic(of: key)?.attention[key.lesson] ?? []).map { "\($0.path): \($0.message)" }
+    }
 
     func nextLesson(after key: LessonKey) -> LessonKey? { neighbour(of: key, by: 1) }
 
@@ -72,7 +81,10 @@ import Observation
         page?.stopAll()
         page = nil
         guard let selection, let ref = ref(of: selection), case .ready(let lesson) = state(of: selection) else { return }
-        page = LessonPageModel(lesson: lesson, ref: ref, narrator: narrator)
+        let page = LessonPageModel(lesson: lesson, ref: ref, narrator: narrator)
+        page.onRead = { [weak self] in self?.record(.read) }
+        page.onQuizFinished = { [weak self] in self?.record(.quizFinished(correct: $0, total: $1)) }
+        self.page = page
         record(.opened)
     }
 
@@ -92,14 +104,23 @@ import Observation
         let event = ProgressEvent(device: Self.device, lesson: selection, action: action)
         events.append(event)
         summary = ProgressSummary(events: events)
-        saving = Task { [store, saving] in
+        unsaved.append(event)
+        saving = Task { [saving] in
             await saving?.value
-            do {
+            await saveAll()
+        }
+    }
+
+    /// Events that could not be saved earlier go first, so nothing is lost when saving works again.
+    private func saveAll() async {
+        do {
+            while let event = unsaved.first {
                 try await store.append(event)
-                saveProblem = nil
-            } catch {
-                saveProblem = "Your progress is not being saved: \(error.localizedDescription)"
+                unsaved.removeFirst()
             }
+            saveProblem = loadProblem
+        } catch {
+            saveProblem = "Your progress is not being saved: \(error.localizedDescription)"
         }
     }
 

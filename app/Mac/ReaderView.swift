@@ -47,16 +47,29 @@ struct ReaderView: View {
                             .buttonStyle(.link)
                     }
                 }
-                LessonView(
-                    model: page, breadcrumb: breadcrumb(key), mediaFolder: model.topic(of: key)?.mediaFolder,
-                    onRead: { model.record(.read) },
-                    onQuizFinished: { model.record(.quizFinished(correct: $0, total: $1)) })
+                attention(model.attention(for: key))
+                LessonView(model: page, breadcrumb: breadcrumb(key), mediaFolder: model.topic(of: key)?.mediaFolder)
                 footer(key)
             }
             .frame(maxWidth: 680)
             .padding(.horizontal, 32)
             .padding(.vertical, 36)
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder private func attention(_ issues: [String]) -> some View {
+        if !issues.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("This lesson needs attention. Parts of it may be missing or wrong.", systemImage: "exclamationmark.triangle.fill")
+                    .fontWeight(.semibold)
+                ForEach(issues.prefix(3), id: \.self) { Text($0).foregroundStyle(.secondary) }
+                if issues.count > 3 { Text("And \(issues.count - 3) more.").foregroundStyle(.secondary) }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tone.danger.color.opacity(0.12), in: .rect(cornerRadius: 10))
+            .accessibilityIdentifier("lesson-attention")
         }
     }
 

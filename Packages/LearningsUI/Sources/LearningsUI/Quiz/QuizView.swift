@@ -29,7 +29,7 @@ public struct QuizView: View {
                 finished
             }
         }
-        .padding(20)
+        .padding(VisualMetrics.quizPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(.page)
         .onAppear { model.onFinish = onFinish }

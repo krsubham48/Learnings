@@ -14,6 +14,8 @@ public struct LoadedTopic: Identifiable, Sendable {
     public var lessons: [String: LessonState]
     /// Set when the topic file itself can't be read.
     public var problem: String?
+    /// Lessons that open but break a rule of the format, so parts of them may be missing.
+    public var attention: [String: [ValidationIssue]] = [:]
 
     public var id: String { topic.id }
     public var mediaFolder: URL { folder.appending(path: "media") }
@@ -45,7 +47,13 @@ public struct TopicLibrary: Sendable {
         do {
             let topic = try read(Topic.self, from: data, named: "topic")
             let lessons = topic.lessons.map { ($0.id, loadLesson($0.id, in: folder)) }
-            return LoadedTopic(topic: topic, folder: folder, lessons: Dictionary(lessons) { first, _ in first })
+            var loaded = LoadedTopic(topic: topic, folder: folder, lessons: Dictionary(lessons) { first, _ in first })
+            for ref in topic.lessons {
+                guard case .ready(let lesson) = loaded.lessons[ref.id] else { continue }
+                let issues = LessonValidator.issues(in: lesson, ref: ref, mediaFolder: loaded.mediaFolder)
+                if !issues.isEmpty { loaded.attention[ref.id] = issues }
+            }
+            return loaded
         } catch {
             let name = folder.lastPathComponent
             let empty = Topic(formatVersion: LessonFormat.current, id: name, title: name, summary: "", levels: [])

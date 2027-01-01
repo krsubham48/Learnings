@@ -134,3 +134,19 @@ extension BlockContent {
         }
     }
 }
+
+// MARK: Safety
+
+/// Lessons are written by an AI from web pages, so nothing in them may open a file or another app.
+extension URL {
+    public var isWeb: Bool { scheme?.lowercased() == "https" && host()?.isEmpty == false }
+}
+
+extension ImageBlock {
+    var isInMedia: Bool { !file.isEmpty && !file.contains("/") && !file.hasPrefix(".") }
+
+    /// Where the picture is, or nil when its name points outside the media folder.
+    public func location(in mediaFolder: URL) -> URL? {
+        isInMedia ? mediaFolder.appending(path: file) : nil
+    }
+}

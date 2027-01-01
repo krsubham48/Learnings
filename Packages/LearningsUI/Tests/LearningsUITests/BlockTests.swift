@@ -58,4 +58,16 @@ import Testing
         let shot = try snapshot(BlockView(Block(id: "b", content: .image(image)), mediaFolder: nil), "missing-image", width: 361)[.light]
         #expect(try #require(shot).size.height > 20)
     }
+
+    @Test(arguments: [("https://www.youtube.com/watch?v=1", true), ("file:///System/Applications/Calculator.app", false), ("shortcuts://run-shortcut?name=x", false)])
+    func onlyWebAddressesCanBeOpened(address: String, opens: Bool) {
+        let url = URL(string: address)!
+        let text = InlineText("See [this page](\(address)) for more")
+        let video = VideoLinkView(video: VideoLink(url: url, title: "A talk", why: "It helps"))
+        for view in [AnyView(text), AnyView(video), AnyView(WebLink(title: "Docs", url: url))] {
+            let hits = Hits()
+            clickEverywhere(view.environment(\.openURL, OpenURLAction { hits.ids.insert($0.absoluteString); return .handled }))
+            #expect(hits.ids == (opens ? [address] : []))
+        }
+    }
 }

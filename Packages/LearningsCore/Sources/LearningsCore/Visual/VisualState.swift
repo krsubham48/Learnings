@@ -93,6 +93,20 @@ extension VisualKind {
     }
 }
 
+extension VisualKind {
+    /// The parts a person can tap when a question asks them to.
+    public var tappableIDs: Set<String> {
+        switch self {
+        // Arrows are too thin to hit.
+        case .scene(let scene): Set(elements.map(\.id)).subtracting(scene.edges.map(\.id))
+        case .sequence, .layers, .tree, .grid: Set(elements.map(\.id))
+        case .timeline(let timeline): Set(timeline.lanes.flatMap(\.bars).map(\.id) + timeline.markers.map(\.id))
+        case .chart(let chart): Set(chart.series.map(\.id))
+        case .codeWalk: []
+        }
+    }
+}
+
 extension Visual {
     /// The name a part starts with.
     public func label(of id: String) -> String {

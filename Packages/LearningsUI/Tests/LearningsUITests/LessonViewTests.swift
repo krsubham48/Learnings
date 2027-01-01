@@ -55,7 +55,80 @@ import Testing
         page.touch("v-tree")
         #expect(page.activeVisual == "v-tree")
         page.visual("v-tree", isInView: false)
+        #expect(page.activeVisual == "v-tree", "part of it can still be seen")
+        page.visualLeft("v-tree")
         #expect(page.activeVisual == "v-scene")
+    }
+
+    @Test func clickingAPartlyVisibleVisualGivesItTheKeys() {
+        let page = page()
+        page.visual("v-scene", isInView: true)
+        page.touch("v-sequence")
+        #expect(page.activeVisual == "v-sequence")
+    }
+
+    @Test func aRemovedVisualLosesTheKeys() {
+        let page = page()
+        page.visual("v-scene", isInView: true)
+        page.visualLeft("v-scene")
+        #expect(page.activeVisual == nil && !page.handle(.space))
+    }
+
+    @Test func narrationIsOneSettingForThePage() {
+        let page = page()
+        let scene = page.players["v-scene"]!, tree = page.players["v-tree"]!
+        let before = scene.narrationOn
+        defer { scene.narrationOn = before }
+        scene.narrationOn = true
+        #expect(tree.narrationOn)
+        #expect(self.page().players["v-grid"]!.narrationOn, "the next lesson remembers it")
+        tree.narrationOn = false
+        #expect(!scene.narrationOn)
+    }
+
+    @Test func finishingTheQuizCountsAsReading() {
+        let page = page()
+        var calls: [String] = []
+        page.onRead = { calls.append("read") }
+        page.onQuizFinished = { calls.append("\($0)/\($1)") }
+        page.quizFinished(correct: 4, total: 4)
+        page.reachedQuiz()
+        #expect(calls == ["read", "4/4"], "read comes first, and only once")
+    }
+
+    /// The moving dots of a scene are only worth playing when somebody can see them.
+    @Test func motionWaitsUntilTheVisualIsSeen() {
+        let page = page("images-and-layers")
+        let hosting = NSHostingView(rootView: ScrollView {
+            LessonView(model: page, breadcrumb: "", mediaFolder: nil).padding(20)
+        })
+        hosting.frame = CGRect(x: 0, y: 0, width: 760, height: 700)
+        let window = NSWindow(contentRect: hosting.frame, styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        defer { window.close() }
+        func settle() {
+            for _ in 0..<15 {
+                hosting.layoutSubtreeIfNeeded()
+                RunLoop.current.run(until: .now + 0.02)
+            }
+        }
+        settle()
+        let player = page.players["v-cow"]!
+        #expect(player.motion == nil)
+
+        func scrollViews(_ view: NSView) -> [NSScrollView] { [view as? NSScrollView].compactMap(\.self) + view.subviews.flatMap(scrollViews) }
+        let scroll = scrollViews(hosting).max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }!
+        for y in stride(from: 0, to: scroll.documentView!.frame.height, by: 150) where player.motion == nil {
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            settle()
+        }
+        let first = player.motion
+        #expect(first != nil)
+        player.play()
+        #expect(player.motion != nil && player.motion != first, "Play shows the first step's movement again")
+        player.stop()
     }
 
     @Test func onlyOneVisualPlaysAtATime() {
@@ -79,8 +152,7 @@ import Testing
 
     @Test(arguments: ["images-and-layers", "gallery-blocks", "gallery-visuals"]) func fullLessonRenders(id: String) throws {
         let view = LessonView(
-            model: page(id), breadcrumb: "Docker (sample) › Basics › Gallery", mediaFolder: Gallery.topic.mediaFolder,
-            onRead: {}, onQuizFinished: { _, _ in })
+            model: page(id), breadcrumb: "Docker (sample) › Basics › Gallery", mediaFolder: Gallery.topic.mediaFolder)
         for width in [361, 680] as [CGFloat] {
             for shot in try snapshot(view, "lesson-\(id)", width: width).values {
                 #expect(shot.size.width <= width && shot.size.height > 1000)
@@ -90,8 +162,7 @@ import Testing
 
     @Test(arguments: [0.9, 1.5] as [CGFloat]) func lessonFitsAtEveryTextSize(scale: CGFloat) throws {
         let view = LessonView(
-            model: page("images-and-layers"), breadcrumb: "Docker (sample) › Basics › Images and containers", mediaFolder: nil,
-            onRead: {}, onQuizFinished: { _, _ in })
+            model: page("images-and-layers"), breadcrumb: "Docker (sample) › Basics › Images and containers", mediaFolder: nil)
         #expect(try snapshot(view, "lesson-size", width: 680, scale: scale)[.light]!.size.width <= 680)
     }
 }

@@ -59,4 +59,29 @@ import Testing
         try write(topicJSON(title: "New", lessons: []), "t/topic.json", in: second)
         #expect(TopicLibrary(roots: [first, second]).load().map(\.topic.title) == ["New"])
     }
+
+    @Test func incompleteLessonOpensButNeedsAttention() throws {
+        try write(topicJSON(lessons: ["a"]), "t/topic.json")
+        try write(lesson, "t/lessons/a.json")
+        let topic = try #require(TopicLibrary(roots: [root]).load().first)
+        guard case .ready = topic.lessons["a"] else { Issue.record("a should open"); return }
+        #expect(topic.attention["a"]?.contains { $0.path == "example" && $0.message == "is empty" } == true)
+    }
+
+    @Test func soundLessonsNeedNoAttention() {
+        #expect(LessonValidatorTests.sample.attention.isEmpty)
+    }
+
+    @Test(arguments: [
+        ("https://docs.docker.com/", true), ("HTTPS://docs.docker.com/", true), ("http://docs.docker.com/", false),
+        ("file:///System/Applications/Calculator.app", false), ("shortcuts://run-shortcut?name=x", false), ("https:", false),
+    ]) func onlySecureWebAddressesAreLinks(address: String, isWeb: Bool) throws {
+        #expect(try #require(URL(string: address)).isWeb == isWeb)
+    }
+
+    @Test(arguments: [("layers.png", true), ("../../../secret.png", false), ("a/b.png", false), (".hidden", false), ("..", false), ("", false)])
+    func imagesComeOnlyFromTheMediaFolder(file: String, isAllowed: Bool) {
+        let image = ImageBlock(file: file, alt: "A", credit: "C", licence: "L")
+        #expect((image.location(in: URL(filePath: "/media")) != nil) == isAllowed)
+    }
 }
