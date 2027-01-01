@@ -13,6 +13,7 @@ run() {
 mac=(-project app/Learnings.xcodeproj -scheme LearningsMac -destination 'platform=macOS,arch=arm64')
 
 run core-tests swift test --package-path Packages/LearningsCore
+run engine-tests swift test --package-path Packages/LearningsEngine
 run ui-package-tests swift test --package-path Packages/LearningsUI
 run mac-app xcodebuild test "${mac[@]}" -derivedDataPath build/mac -only-testing:LearningsMacTests
 run ios-build env -C Packages/LearningsUI xcodebuild build -scheme LearningsUI -destination generic/platform=iOS \
