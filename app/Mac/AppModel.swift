@@ -1,0 +1,116 @@
+import Foundation
+import LearningsCore
+import LearningsUI
+import Observation
+
+/// What the app knows: the topics on this Mac, which lesson is open and what has been learned.
+@MainActor @Observable final class AppModel {
+    private(set) var topics: [LoadedTopic] = []
+    private(set) var page: LessonPageModel?
+    /// Set when progress could not be saved, and why.
+    private(set) var saveProblem: String?
+    private var events: [ProgressEvent] = []
+    private var summary = ProgressSummary(events: [])
+
+    var selection: LessonKey? {
+        didSet { if selection != oldValue { openSelection() } }
+    }
+
+    @ObservationIgnored private let library: TopicLibrary
+    @ObservationIgnored private let store: ProgressStore
+    @ObservationIgnored private let narrator = SystemNarrator()
+    @ObservationIgnored private var saving: Task<Void, Never>?
+
+    init(roots: [URL], supportFolder: URL) {
+        library = TopicLibrary(roots: roots + [supportFolder.appending(path: "Topics")])
+        store = ProgressStore(file: supportFolder.appending(path: "progress.jsonl"))
+    }
+
+    /// Loads everything and opens the lesson that was open last.
+    func start() async {
+        topics = library.load()
+        do {
+            events = try await store.load()
+        } catch {
+            saveProblem = "Your progress could not be read: \(error.localizedDescription)"
+        }
+        summary = ProgressSummary(events: events)
+        let lessons = allLessons
+        selection = summary.lastOpened.flatMap { lessons.contains($0) ? $0 : nil } ?? lessons.first
+    }
+
+    // MARK: Lessons
+
+    private var allLessons: [LessonKey] {
+        topics.flatMap { topic in topic.topic.lessons.map { LessonKey(topic: topic.id, lesson: $0.id) } }
+    }
+
+    func topic(of key: LessonKey) -> LoadedTopic? { topics.first { $0.id == key.topic } }
+
+    func ref(of key: LessonKey) -> LessonRef? { topic(of: key)?.topic.lessons.first { $0.id == key.lesson } }
+
+    func state(of key: LessonKey) -> LessonState { topic(of: key)?.lessons[key.lesson] ?? .missing }
+
+    func nextLesson(after key: LessonKey) -> LessonKey? { neighbour(of: key, by: 1) }
+
+    func previousLesson(before key: LessonKey) -> LessonKey? { neighbour(of: key, by: -1) }
+
+    private func neighbour(of key: LessonKey, by offset: Int) -> LessonKey? {
+        let lessons = topic(of: key)?.topic.lessons ?? []
+        guard let index = lessons.firstIndex(where: { $0.id == key.lesson }), lessons.indices.contains(index + offset) else { return nil }
+        return LessonKey(topic: key.topic, lesson: lessons[index + offset].id)
+    }
+
+    func unmetPrerequisites(of key: LessonKey) -> [LessonRef] {
+        (ref(of: key)?.dependsOn ?? [])
+            .map { LessonKey(topic: key.topic, lesson: $0) }
+            .filter { status(of: $0) != .done }
+            .compactMap(ref)
+    }
+
+    private func openSelection() {
+        page?.stopAll()
+        page = nil
+        guard let selection, let ref = ref(of: selection), case .ready(let lesson) = state(of: selection) else { return }
+        page = LessonPageModel(lesson: lesson, ref: ref, narrator: narrator)
+        record(.opened)
+    }
+
+    // MARK: Progress
+
+    func status(of key: LessonKey) -> LessonStatus { summary.status(of: key) }
+
+    func fractionDone(of topic: LoadedTopic) -> Double {
+        let lessons = topic.topic.lessons
+        guard !lessons.isEmpty else { return 0 }
+        return Double(lessons.count { status(of: LessonKey(topic: topic.id, lesson: $0.id)) == .done }) / Double(lessons.count)
+    }
+
+    /// Notes something about the open lesson and saves it.
+    func record(_ action: ProgressEvent.Action) {
+        guard let selection else { return }
+        let event = ProgressEvent(device: Self.device, lesson: selection, action: action)
+        events.append(event)
+        summary = ProgressSummary(events: events)
+        saving = Task { [store, saving] in
+            await saving?.value
+            do {
+                try await store.append(event)
+                saveProblem = nil
+            } catch {
+                saveProblem = "Your progress is not being saved: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Waits until everything recorded so far is on disk.
+    func saved() async { await saving?.value }
+
+    /// A made-up name for this Mac, so its events can be told apart from the phone's later.
+    private static let device: String = {
+        if let known = UserDefaults.standard.string(forKey: "device") { return known }
+        let new = "mac-" + UUID().uuidString.prefix(8).lowercased()
+        UserDefaults.standard.set(new, forKey: "device")
+        return new
+    }()
+}
