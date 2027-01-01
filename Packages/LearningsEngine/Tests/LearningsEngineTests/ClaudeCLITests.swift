@@ -139,9 +139,28 @@ import Testing
     }
 
     @Test func privateWordsComeFromTheAccount() async {
-        let claude = script(#"echo '{"loggedIn":true,"email":"Jo.Example99@example.com"}'"#)
-        #expect(await ClaudeCLI.privateWords(executable: claude, userName: "joexample") == ["jo.example99@example.com", "jo.example99", "joexample"])
-        #expect(await ClaudeCLI.privateWords(executable: script("exit 1"), userName: "jo") == [], "short names would block ordinary words")
+        let account = await ClaudeCLI.account(executable: script(#"echo '{"loggedIn":true,"email":"Jo.Example99@example.com"}'"#))
+        #expect(ClaudeCLI.privateWords(of: account, userName: "joexample") == ["jo.example99@example.com", "jo.example99", "joexample"])
+        #expect(ClaudeCLI.privateWords(of: nil, userName: "jo") == [], "short names would block ordinary words")
+    }
+
+    // MARK: The one on this Mac
+
+    /// A program that knows `auth status` and otherwise plays back a run, and notes that it was asked to run.
+    func installed(_ status: String) -> (claude: InstalledClaude, ran: URL) {
+        let ran = temporaryFolder().appending(path: "ran")
+        let program = script("if [ \"$1\" = auth ]; then echo '\(status)'; exit; fi; touch '\(ran.path)'; cat > /dev/null; cat '\(fixture("plain.jsonl").path)'")
+        return (InstalledClaude(workFolder: temporaryFolder()) { program }, ran)
+    }
+
+    @Test func runsOnlyWhenTheAccountIsKnown() async throws {
+        #expect(try await installed(#"{"loggedIn":true,"email":"jo@example.com"}"#).claude.run(request()) { _ in }.cost > 0)
+        for (status, problem) in [(#"{"loggedIn":false}"#, ClaudeProblem.signedOut), ("Something new", .unreadable(version: "unknown", detail: "`claude auth status` does not say who is signed in."))] {
+            let (claude, ran) = installed(status)
+            await #expect(throws: problem) { try await claude.run(request()) { _ in } }
+            #expect(!FileManager.default.fileExists(atPath: ran.path))
+        }
+        await #expect(throws: ClaudeProblem.notInstalled) { try await InstalledClaude { nil }.run(request()) { _ in } }
     }
 
     @Test func anAnswerWithPrivateWordsIsRefused() async {

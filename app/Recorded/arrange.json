@@ -1,0 +1,84 @@
+{
+  "modules" : [
+    {
+      "id" : "m-boil",
+      "lessons" : [
+        {
+          "dependsOn" : [
+
+          ],
+          "essential" : true,
+          "goal" : "Can boil",
+          "id" : "l-boil",
+          "items" : [
+            "boil"
+          ],
+          "minutes" : 8,
+          "title" : "boil"
+        }
+      ],
+      "level" : "basics",
+      "title" : "boil"
+    },
+    {
+      "id" : "m-steep",
+      "lessons" : [
+        {
+          "dependsOn" : [
+            "l-boil"
+          ],
+          "essential" : false,
+          "goal" : "Can steep",
+          "id" : "l-steep",
+          "items" : [
+            "steep"
+          ],
+          "minutes" : 8,
+          "title" : "steep"
+        }
+      ],
+      "level" : "core",
+      "title" : "steep"
+    },
+    {
+      "id" : "m-blend",
+      "lessons" : [
+        {
+          "dependsOn" : [
+            "l-steep"
+          ],
+          "essential" : false,
+          "goal" : "Can blend",
+          "id" : "l-blend",
+          "items" : [
+            "blend"
+          ],
+          "minutes" : 8,
+          "title" : "blend"
+        }
+      ],
+      "level" : "advanced",
+      "title" : "blend"
+    },
+    {
+      "id" : "m-trade",
+      "lessons" : [
+        {
+          "dependsOn" : [
+
+          ],
+          "essential" : false,
+          "goal" : "Can trade",
+          "id" : "l-trade",
+          "items" : [
+            "trade"
+          ],
+          "minutes" : 8,
+          "title" : "trade"
+        }
+      ],
+      "level" : "expert",
+      "title" : "trade"
+    }
+  ]
+}

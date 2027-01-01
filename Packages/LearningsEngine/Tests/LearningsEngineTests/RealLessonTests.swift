@@ -13,16 +13,20 @@ import Testing
         let syllabus = try #require(try JobStore(folder: folder).load(Syllabus.self, "syllabus"))
         let module = try #require(syllabus.modules.first { $0.lessons.contains { $0.items.contains(environment["REAL_LESSON_ITEM"] ?? "") } })
         let lesson = try #require(module.lessons.first { $0.items.contains(environment["REAL_LESSON_ITEM"] ?? "") })
-        let program = try #require(ClaudeCLI.find(chosen: nil))
-        let claude = ClaudeCLI(executable: program, workFolder: temporaryFolder(), privateWords: await ClaudeCLI.privateWords(executable: program))
+        let claude = InstalledClaude { ClaudeCLI.find(chosen: nil) }
         var steps = Steps(claude: claude, models: Models(), store: store, today: Date.now.formatted(.iso8601.year().month().day()))
         // The hand-written lesson is about the same subject, so here it must not be the example.
         steps.example = String(decoding: try JSONSerialization.data(withJSONObject: SchemaTests.asAnswer("gallery-blocks")["lesson"]!, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)
         print("LESSON", lesson.title, lesson.items)
-        let notes = try await store.load(SourceNotes.self, "notes") ?? steps.sources(module: module, lessons: [lesson.id], in: syllabus, known: nil, requests: [:])
-        try store.save(notes, as: "notes")
-        let draft = try await store.load(LessonOutcome.self, "draft") ?? steps.write(lesson, in: syllabus, notes: notes, previous: nil, request: nil)
-        try store.save(draft, as: "draft")
+        // What an earlier try has already paid for is used again.
+        if try store.load(SourceNotes.self, "notes") == nil {
+            try store.save(await steps.sources(module: module, lessons: [lesson.id], in: syllabus, known: nil, requests: [:]), as: "notes")
+        }
+        let notes = try #require(try store.load(SourceNotes.self, "notes"))
+        if try store.load(LessonOutcome.self, "draft") == nil {
+            try store.save(await steps.write(lesson, in: syllabus, notes: notes, previous: nil, request: nil), as: "draft")
+        }
+        let draft = try #require(try store.load(LessonOutcome.self, "draft"))
         let result = try await steps.check(draft, lesson: lesson, in: syllabus, notes: notes, request: nil)
         try store.save(result, as: "result")
         var small = syllabus

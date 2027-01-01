@@ -1,0 +1,223 @@
+{
+  "facts" : [
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 0"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 1"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 2"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 3"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 4"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 5"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 6"
+    },
+    {
+      "lesson" : "l-boil",
+      "source" : "u0",
+      "text" : "Fact 7"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 0"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 1"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 2"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 3"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 4"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 5"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 6"
+    },
+    {
+      "lesson" : "l-steep",
+      "source" : "u0",
+      "text" : "Fact 7"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 0"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 1"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 2"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 3"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 4"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 5"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 6"
+    },
+    {
+      "lesson" : "l-blend",
+      "source" : "u0",
+      "text" : "Fact 7"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 0"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 1"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 2"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 3"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 4"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 5"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 6"
+    },
+    {
+      "lesson" : "l-trade",
+      "source" : "u0",
+      "text" : "Fact 7"
+    }
+  ],
+  "images" : [
+
+  ],
+  "notFound" : [
+    "Prices"
+  ],
+  "sources" : [
+    {
+      "id" : "u0",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/learn/content/how-image-layers-and-the-build-cache-work/"
+    },
+    {
+      "id" : "u1",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/engine/storage/drivers/"
+    },
+    {
+      "id" : "u2",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/build/cache/"
+    },
+    {
+      "id" : "u3",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/reference/cli/docker/image/history/"
+    },
+    {
+      "id" : "u4",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/reference/cli/docker/container/run/"
+    },
+    {
+      "id" : "u5",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/build/building/best-practices/"
+    },
+    {
+      "id" : "u6",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://docs.docker.com/engine/storage/containerd/"
+    },
+    {
+      "id" : "u7",
+      "kind" : "official",
+      "title" : "T",
+      "url" : "https://github.com/opencontainers/image-spec/blob/main/layer.md"
+    }
+  ],
+  "videos" : [
+
+  ]
+}

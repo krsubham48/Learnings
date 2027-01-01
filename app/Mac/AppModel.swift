@@ -3,10 +3,20 @@ import LearningsCore
 import LearningsUI
 import Observation
 
+/// What the window shows.
+enum Place: Hashable, Sendable {
+    case lesson(LessonKey)
+    /// How far a topic's research is, by the topic's id.
+    case research(String)
+    case coverage(String)
+}
+
 /// What the app knows: the topics on this Mac, which lesson is open and what has been learned.
 @MainActor @Observable final class AppModel {
     private(set) var topics: [LoadedTopic] = []
     private(set) var page: LessonPageModel?
+    /// The open lesson was rewritten while it was being read.
+    private(set) var hasNewVersion = false
     /// Set when progress could not be saved, and why.
     private(set) var saveProblem: String?
     private var events: [ProgressEvent] = []
@@ -15,9 +25,17 @@ import Observation
     private var unsaved: [ProgressEvent] = []
     private var loadProblem: String?
 
-    var selection: LessonKey? {
-        didSet { if selection != oldValue { openSelection() } }
+    var place: Place? {
+        didSet { if place != oldValue { openSelection() } }
     }
+
+    /// The open lesson.
+    var selection: LessonKey? {
+        get { if case .lesson(let key) = place { key } else { nil } }
+        set { place = newValue.map(Place.lesson) }
+    }
+
+    @ObservationIgnored let topicsFolder: URL
 
     @ObservationIgnored private let library: TopicLibrary
     @ObservationIgnored private let store: ProgressStore
@@ -25,13 +43,14 @@ import Observation
     @ObservationIgnored private var saving: Task<Void, Never>?
 
     init(roots: [URL], supportFolder: URL) {
-        library = TopicLibrary(roots: roots + [supportFolder.appending(path: "Topics")])
+        topicsFolder = supportFolder.appending(path: "Topics")
+        library = TopicLibrary(roots: roots + [topicsFolder])
         store = ProgressStore(file: supportFolder.appending(path: "progress.jsonl"))
     }
 
     /// Loads everything and opens the lesson that was open last.
     func start() async {
-        topics = library.load()
+        topics = await Task.detached { [library] in library.load() }.value
         do {
             events = try await store.load()
         } catch {
@@ -40,8 +59,26 @@ import Observation
         }
         summary = ProgressSummary(events: events)
         let lessons = allLessons
-        selection = summary.lastOpened.flatMap { lessons.contains($0) ? $0 : nil } ?? lessons.first
+        // Someone may have chosen something while the topics were loading.
+        if place == nil { selection = summary.lastOpened.flatMap { lessons.contains($0) ? $0 : nil } ?? lessons.first }
     }
+
+    /// Reads one topic again after the research changed it. An open lesson stays as it is, with its place, visuals and answers.
+    func reload(topic id: String) async {
+        let folder = topicsFolder.appending(path: id)
+        guard let loaded = await Task.detached(operation: { [library] in library.load(folder: folder) }).value else { return }
+        let index = topics.firstIndex { $0.id == loaded.id }
+        if let index { topics[index] = loaded } else { topics.append(loaded) }
+        topics.sort { $0.topic.title.localizedStandardCompare($1.topic.title) == .orderedAscending }
+        guard let selection, selection.topic == loaded.id else { return }
+        if let page {
+            if case .ready(let lesson) = state(of: selection), lesson != page.lesson { hasNewVersion = true }
+        } else {
+            openSelection()
+        }
+    }
+
+    func showNewVersion() { openSelection() }
 
     // MARK: Lessons
 
@@ -80,6 +117,7 @@ import Observation
     private func openSelection() {
         page?.stopAll()
         page = nil
+        hasNewVersion = false
         guard let selection, let ref = ref(of: selection), case .ready(let lesson) = state(of: selection) else { return }
         let page = LessonPageModel(lesson: lesson, ref: ref, narrator: narrator)
         page.onRead = { [weak self] in self?.record(.read) }

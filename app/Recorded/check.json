@@ -1,0 +1,32 @@
+{
+  "claims" : [
+    {
+      "source" : "https://docs.docker.com/found-by-the-check/",
+      "text" : "Layers are read-only",
+      "verdict" : "supported"
+    },
+    {
+      "note" : "No source says so",
+      "text" : "A layer is 5 MB",
+      "verdict" : "removed"
+    }
+  ],
+  "items" : [
+    {
+      "item" : "boil",
+      "taught" : true
+    },
+    {
+      "item" : "steep",
+      "taught" : true
+    },
+    {
+      "item" : "blend",
+      "taught" : true
+    },
+    {
+      "item" : "trade",
+      "taught" : true
+    }
+  ]
+}

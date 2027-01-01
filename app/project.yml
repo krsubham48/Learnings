@@ -13,6 +13,7 @@ settings:
 packages:
   LearningsCore: {path: ../Packages/LearningsCore}
   LearningsUI: {path: ../Packages/LearningsUI}
+  LearningsEngine: {path: ../Packages/LearningsEngine}
 targets:
   LearningsMac:
     type: application
@@ -24,6 +25,7 @@ targets:
       - package: LearningsCore
         product: SampleTopic
       - package: LearningsUI
+      - package: LearningsEngine
     settings:
       base:
         PRODUCT_NAME: Learnings
@@ -34,7 +36,11 @@ targets:
   LearningsMacTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [MacTests, Mac/AppModel.swift, Mac/SidebarView.swift, Mac/ReaderView.swift]
+    sources:
+      - MacTests
+      - {path: Mac, excludes: [LearningsApp.swift]}
+      # Answers that stand in for Claude.
+      - {path: Recorded, type: folder, buildPhase: resources}
     dependencies: *packages
     settings:
       base:
@@ -42,7 +48,9 @@ targets:
   LearningsMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [MacUITests]
+    sources:
+      - MacUITests
+      - {path: Recorded, type: folder, buildPhase: resources}
     dependencies:
       - target: LearningsMac
     settings:

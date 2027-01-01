@@ -1,0 +1,90 @@
+{
+  "items" : [
+    {
+      "id" : "boil",
+      "level" : "basics",
+      "sources" : [
+        "docs",
+        "book"
+      ],
+      "text" : "Can boil"
+    },
+    {
+      "id" : "steep",
+      "level" : "core",
+      "sources" : [
+        "docs",
+        "exam"
+      ],
+      "text" : "Can steep"
+    },
+    {
+      "id" : "blend",
+      "level" : "advanced",
+      "sources" : [
+        "docs"
+      ],
+      "text" : "Can blend"
+    },
+    {
+      "id" : "trade",
+      "level" : "expert",
+      "sources" : [
+        "docs"
+      ],
+      "text" : "Can trade"
+    }
+  ],
+  "modules" : [
+
+  ],
+  "sources" : [
+    {
+      "id" : "docs",
+      "kind" : "official",
+      "sections" : [
+        {
+          "items" : [
+            "boil",
+            "steep",
+            "blend",
+            "trade"
+          ],
+          "title" : "All"
+        }
+      ],
+      "title" : "docs",
+      "url" : "https://docs.example/"
+    },
+    {
+      "id" : "book",
+      "kind" : "book",
+      "sections" : [
+        {
+          "items" : [
+            "boil"
+          ],
+          "title" : "All"
+        }
+      ],
+      "title" : "book",
+      "url" : "https://book.example/"
+    },
+    {
+      "id" : "exam",
+      "kind" : "exam",
+      "sections" : [
+        {
+          "items" : [
+            "steep"
+          ],
+          "title" : "All"
+        }
+      ],
+      "title" : "exam",
+      "url" : "https://exam.example/"
+    }
+  ],
+  "summary" : "All about tea.",
+  "title" : "Tea"
+}

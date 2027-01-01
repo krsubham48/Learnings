@@ -115,24 +115,51 @@ public struct ClaudeCLI: ClaudeRunning {
             .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     }
 
-    /// Words that must never reach the web. Kept in memory and in a file only the user can read while a run needs it.
-    public static func privateWords(executable: URL, userName: String = NSUserName()) async -> [String] {
+    struct Account: Decodable, Equatable, Sendable {
+        var loggedIn: Bool
+        var email: String?
+    }
+
+    /// Who is signed in, or nil when the CLI doesn't say.
+    static func account(executable: URL) async -> Account? {
         let program = LineProcess(
             executable: executable, arguments: ["auth", "status"], environment: environment, folder: FileManager.default.temporaryDirectory, silenceLimit: .seconds(20))
-        let output = Mutex(Data())
-        let box = Output(output)
+        let output = Output()
         _ = try? await program.run(input: Data()) { line in
-            box.data.withLock { $0.append(line) }
+            output.data.withLock { $0.append(line) }
             return true
         }
-        let account = (try? JSONSerialization.jsonObject(with: box.data.withLock(\.self))) as? [String: Any]
-        let email = (account?["email"] as? String)?.lowercased()
+        return try? JSONDecoder().decode(Account.self, from: output.data.withLock(\.self))
+    }
+
+    /// Words that must never reach the web. Kept in memory, and in a file only the user can read while a run needs it.
+    static func privateWords(of account: Account?, userName: String = NSUserName()) -> [String] {
+        let email = account?.email?.lowercased()
         // Shorter ones would block ordinary words.
         return [email, email?.split(separator: "@").first.map(String.init), userName.lowercased()].compactMap(\.self).filter { $0.count >= 5 }
     }
 
     private final class Output: Sendable {
-        let data: Mutex<Data>
-        init(_ data: consuming Mutex<Data>) { self.data = data }
+        let data = Mutex(Data())
+    }
+}
+
+/// Claude as it is on this Mac right now. Looked up before every run, because someone may install it or sign in while the app is open.
+public struct InstalledClaude: ClaudeRunning {
+    private let workFolder: URL
+    private let find: @Sendable () -> URL?
+
+    public init(workFolder: URL = .temporaryDirectory, find: @escaping @Sendable () -> URL?) {
+        (self.workFolder, self.find) = (workFolder, find)
+    }
+
+    public func run(_ request: ClaudeRequest, onUsage: @escaping @Sendable (UsageWindows) -> Void) async throws -> ClaudeReply {
+        guard let program = find() else { throw ClaudeProblem.notInstalled }
+        // Without knowing the account, its email could not be kept out of searches.
+        guard let account = await ClaudeCLI.account(executable: program) else {
+            throw Task.isCancelled ? ClaudeProblem.stopped : .unreadable(version: "unknown", detail: "`claude auth status` does not say who is signed in.")
+        }
+        guard account.loggedIn else { throw ClaudeProblem.signedOut }
+        return try await ClaudeCLI(executable: program, workFolder: workFolder, privateWords: ClaudeCLI.privateWords(of: account)).run(request, onUsage: onUsage)
     }
 }

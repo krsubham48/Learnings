@@ -7,7 +7,7 @@ struct SidebarView: View {
     @State private var closed: Set<String> = []
 
     var body: some View {
-        List(selection: $model.selection) {
+        List(selection: $model.place) {
             ForEach(model.topics) { topic in
                 Section {
                     if let problem = topic.problem {
@@ -50,7 +50,7 @@ struct SidebarView: View {
         } icon: {
             Image(systemName: status.symbol).foregroundStyle(status == .done ? Tone.success.color : .secondary)
         }
-        .tag(key)
+        .tag(Place.lesson(key))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(lesson.title), \(status.spoken)")
         .accessibilityIdentifier("lesson-\(lesson.id)")

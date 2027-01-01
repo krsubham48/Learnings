@@ -101,6 +101,12 @@ public actor Researcher {
         advance()
     }
 
+    /// For the start of the app.
+    public func resumeUnlessPaused() {
+        load()
+        if job?.isPaused == false { resume() }
+    }
+
     /// Runs that are going on may finish, because their cost is already paid.
     public func pause() {
         save { $0.isPaused = true }

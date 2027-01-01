@@ -20,11 +20,10 @@ if let flag = arguments.firstIndex(of: "--support-dir"), arguments.indices.conta
 let again = arguments.contains("--again")
 arguments.removeAll { $0 == "--again" }
 guard arguments.count == 2, arguments[0] == "syllabus" else { stop("Use: learn syllabus <topic>") }
-guard let program = ClaudeCLI.find(chosen: nil) else { stop("Claude isn't installed.") }
 
 let title = arguments[1], id = title.safeID()
 let store = JobStore(folder: support.appending(path: "Topics/\(id)/research"))
-let claude = ClaudeCLI(executable: program, workFolder: FileManager.default.temporaryDirectory, privateWords: await ClaudeCLI.privateWords(executable: program))
+let claude = InstalledClaude { ClaudeCLI.find(chosen: nil) }
 let today = Date.now.formatted(.iso8601.year().month().day())
 let steps = Steps(claude: claude, models: Models(), store: store, today: today, onUsage: { usage in
     print("allowance used: 5-hour \(usage.fiveHour?.used ?? -1), week \(usage.weekly?.used ?? -1)")

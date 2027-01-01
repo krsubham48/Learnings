@@ -8,7 +8,7 @@ import Testing
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["REAL_CLAUDE"] == "1")) struct RealClaudeTests {
     @Test func searchesAreGuardedAndAnswersArrive() async throws {
         let program = try #require(ClaudeCLI.find(chosen: nil))
-        let words = await ClaudeCLI.privateWords(executable: program)
+        let words = ClaudeCLI.privateWords(of: await ClaudeCLI.account(executable: program))
         #expect(words.count == 3, "the account's email must be known, or it can't be protected")
         let claude = ClaudeCLI(executable: program, workFolder: temporaryFolder(), privateWords: words + ["zebrafish"])
         let schema = #"{"type":"object","required":["first","second"],"properties":{"first":{"enum":["blocked","worked"]},"second":{"type":"string"}}}"#
@@ -24,8 +24,7 @@ import Testing
     }
 
     @Test func theLessonFormatIsAccepted() async throws {
-        let program = try #require(ClaudeCLI.find(chosen: nil))
-        let claude = ClaudeCLI(executable: program, workFolder: temporaryFolder(), privateWords: await ClaudeCLI.privateWords(executable: program))
+        let claude = InstalledClaude { ClaudeCLI.find(chosen: nil) }
         let reply = try await claude.run(ClaudeRequest(
             step: "test", subject: "format", model: "haiku", system: "You write very short lessons.",
             prompt: "Write a tiny lesson about making tea: one or two blocks per section, one sequence visual with 2 steps, 3 quiz questions, 3 cards, source https://example.com/tea.",
