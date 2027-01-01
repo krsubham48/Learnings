@@ -89,12 +89,18 @@ public struct Steps: Sendable {
 
     static let usageStep = "usage"
 
-    /// The smallest possible question. Its answer comes with the allowance used so far.
-    func readUsage() async throws {
+    /// The smallest possible question. Shows whether Claude can be reached, and how much of the allowance is used if the CLI tells.
+    func readUsage() async throws -> UsageWindows? {
         let request = ClaudeRequest(
             step: Self.usageStep, subject: "", model: "haiku", system: "Answer at once.", prompt: "Say that it is ok.",
             schema: #"{"type":"object","additionalProperties":false,"required":["ok"],"properties":{"ok":{"type":"boolean"}}}"#, usesWeb: false, costLimit: 0.05)
-        _ = try await run(request)
+        let seen = FirstUsage()
+        do {
+            _ = try await run(request, seen)
+        } catch ClaudeProblem.noValidAnswer, ClaudeProblem.tooExpensive {
+            // A bad answer is still an answer.
+        }
+        return seen.value.withLock(\.self)
     }
 
     // MARK: Asking
@@ -146,8 +152,8 @@ public struct Steps: Sendable {
         return try await run(request)
     }
 
-    private func run(_ request: ClaudeRequest) async throws -> Data {
-        let start = now(), first = FirstUsage()
+    private func run(_ request: ClaudeRequest, _ first: FirstUsage = FirstUsage()) async throws -> Data {
+        let start = now()
         let reply = try await claude.run(request) { usage in
             first.value.withLock { $0 = $0 ?? usage }
             onUsage(usage)

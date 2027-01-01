@@ -1,5 +1,6 @@
 import Foundation
 import LearningsCore
+import Synchronization
 import Testing
 @testable import LearningsEngine
 
@@ -87,6 +88,47 @@ import Testing
         #expect(lab.claude.log == [])
     }
 
+    /// Nothing could stop at the limits any more, so that is the person's decision.
+    @Test func whenClaudeNoLongerTellsTheUsageThePersonDecides() async throws {
+        let lab = Lab()
+        try await lab.toPilotReview()
+        lab.claude.hideUsage()
+        lab.time.advance(by: 700)
+        let before = lab.claude.log.count
+        await lab.researcher.continueAfterPilot()
+        await lab.wait { $0.waiting == .unmeasured && $0.running.isEmpty }
+        #expect(lab.claude.log.count == before)
+        await lab.researcher.resume()
+        await lab.wait { $0.waiting == .unmeasured && $0.running.isEmpty }
+        await lab.researcher.goOnUnmeasured()
+        await lab.wait { $0.job.phase == .finished }
+        #expect(lab.latest?.job.isUnmeasured == true && lab.latest?.waiting == nil)
+    }
+
+    @Test func limitsCountAgainWhenTheUsageComesBack() async throws {
+        let lab = Lab()
+        lab.claude.hideUsage()
+        await lab.researcher.start(title: "Tea", focus: "")
+        await lab.wait { $0.waiting == .unmeasured }
+        #expect(lab.claude.log == [])
+        lab.claude.hold("collect")
+        await lab.researcher.goOnUnmeasured()
+        await lab.wait { $0.running == [.collect] }
+        lab.claude.setUsage(0.9, 0.2)
+        lab.claude.hold()
+        await lab.wait { if case .usage = $0.waiting { $0.running.isEmpty } else { false } }
+        #expect(lab.latest?.job.isUnmeasured == nil)
+    }
+
+    @Test func aMissingNumberDoesNotEraseTheLastOne() async throws {
+        let lab = Lab()
+        try await lab.toPilotReview()
+        lab.claude.state.withLock { $0.usage = UsageWindows(fiveHour: UsageTests.usage(0.3, 0).fiveHour, weekly: nil, at: UsageTests.now) }
+        await lab.researcher.continueAfterPilot()
+        let snapshot = try #require(await lab.wait { $0.usage?.fiveHour?.used == 0.3 })
+        #expect(snapshot.usage?.weekly?.used == 0.2)
+    }
+
     @Test func aLimitReachedDuringARunPutsTheTaskBack() async throws {
         let until = UsageTests.now.addingTimeInterval(600)
         let lab = Lab(ScriptedClaude { request, before in request.step == "write" && before == 0 ? .problem(.limitReached(until: until)) : nil })
@@ -100,20 +142,67 @@ import Testing
 
     // MARK: Trouble
 
-    @Test func busyIsTriedAgainAfter1And5And15Minutes() async throws {
-        let lab = Lab(ScriptedClaude { request, before in request.step == "collect" && before < 4 ? .problem(.busy("Overloaded")) : nil })
-        await lab.researcher.start(title: "Tea", focus: "")
-        for (round, minutes) in [1.0, 5, 15].enumerated() {
-            await lab.wait { if case .retry(let at, _) = $0.waiting { at == lab.time.now.addingTimeInterval(minutes * 60) } else { false } }
-            #expect(lab.claude.log.count == round + 1)
-            lab.time.advance(by: minutes * 60 + 1)
+    /// A night without internet. Only the tiny question is asked again and again, and nobody has to click anything.
+    @Test func anOutageOfAnyLengthPasses() async throws {
+        let isOffline = Mutex(true)
+        let lab = Lab(ScriptedClaude { _, _ in isOffline.withLock(\.self) ? .problem(.busy("Offline")) : nil })
+        isOffline.withLock { $0 = false }
+        let syllabus = try await lab.toReview()
+        let before = lab.claude.log.count
+        isOffline.withLock { $0 = true }
+        await lab.researcher.approve(syllabus)
+        var rounds = 0
+        let waits = await lab.waitOutTrouble { snapshot in
+            if snapshot.waiting != nil { rounds += 1 }
+            if rounds > 12 { isOffline.withLock { $0 = false } }
+            return snapshot.job.phase == .pilotReview
         }
-        await lab.wait { if case .needsYou(let why) = $0.waiting { why.contains("Overloaded") } else { false } }
-        await lab.researcher.resume()
-        await lab.wait { $0.job.phase == .review }
+        #expect(waits.prefix(5) == [1, 5, 15, 60, 60] && waits.count > 6, "\(waits)")
+        #expect(lab.claude.log.count == before + 4, "one try that failed, then the three steps")
+        #expect(lab.latest?.job.step("l-boil") == .done)
     }
 
-    @Test(arguments: [ClaudeProblem.signedOut, .notInstalled, .unknownModel("opus"), .unreadable(version: "9", detail: "x")])
+    /// When Claude answers the tiny question but never does the work, the person should know.
+    @Test func whenNoWorkSucceedsThePersonIsAskedAndNothingIsMarked() async throws {
+        let lab = Lab(ScriptedClaude { request, _ in request.step == "sources" ? .problem(.busy("Odd error")) : nil }, runsAtOnce: 3)
+        let syllabus = try await lab.toReview()
+        await lab.researcher.approve(syllabus)
+        _ = await lab.waitOutTrouble { if case .needsYou(let why) = $0.waiting { why.contains("Odd error") } else { false } }
+        #expect(lab.claude.log.filter { $0.hasPrefix("sources") }.count <= 7 && lab.latest?.job.lessons.isEmpty == true)
+    }
+
+    @Test(arguments: [1, 2]) func aRunThatNeverWorksIsPutAsideWhileTheOthersGoOn(runsAtOnce: Int) async throws {
+        let lab = Lab(ScriptedClaude { request, _ in request.step == "check" && request.subject == "l-steep" ? .problem(.busy("Odd error")) : nil }, runsAtOnce: runsAtOnce)
+        var syllabus = try await lab.toReview()
+        for n in 1...8 { syllabus.add(title: "Extra \(n)", goal: "Can do extra \(n)", to: n < 5 ? "m-trade" : "m-blend") }
+        await lab.researcher.approve(syllabus)
+        await lab.wait { $0.job.phase == .pilotReview }
+        await lab.researcher.continueAfterPilot()
+        _ = await lab.waitOutTrouble { $0.job.phase == .finished }
+        #expect(lab.claude.log.filter { $0 == "check l-steep" }.count == 3)
+        let work = try #require(lab.latest?.job.lessons)
+        #expect(work["l-steep"]?.step == .needsAttention && work["l-steep"]?.note?.contains("Odd error") == true)
+        #expect(work.values.filter { $0.step == .done }.count == 11)
+    }
+
+    /// One strange answer, or one failed look at the account, is no reason to stop for days.
+    @Test func oneStrangeAnswerIsTriedAgain() async throws {
+        let lab = Lab(ScriptedClaude { request, before in request.step == "write" && before == 0 ? .problem(.unreadable(version: "9", detail: "x")) : nil })
+        await lab.researcher.approve(try await lab.toReview())
+        #expect(await lab.waitOutTrouble { $0.job.phase == .pilotReview } == [1])
+    }
+
+    @Test(arguments: ["write", "usage"]) func aChangedCLISaysSoAfterThreeMoreTries(step: String) async throws {
+        let isChanged = Mutex(false)
+        let lab = Lab(ScriptedClaude { request, _ in isChanged.withLock(\.self) && (request.step == step || request.step == "sources") ? .problem(.unreadable(version: "9", detail: "New words")) : nil })
+        let syllabus = try await lab.toReview()
+        isChanged.withLock { $0 = true }
+        await lab.researcher.approve(syllabus)
+        let waits = await lab.waitOutTrouble { if case .needsYou(let why) = $0.waiting { why.contains("New words") && why.contains("9") } else { false } }
+        #expect(waits == [1, 5, 15] && lab.latest?.job.step("l-boil") == .waiting)
+    }
+
+    @Test(arguments: [ClaudeProblem.signedOut, .notInstalled, .unknownModel("opus"), .extraTools(version: "9", ["Bash"])])
     func aProblemWithClaudeWaitsAndMarksNothingAsFailed(problem: ClaudeProblem) async throws {
         let lab = Lab(ScriptedClaude { request, before in request.step == "write" && before == 0 ? .problem(problem) : nil })
         await lab.researcher.approve(try await lab.toReview())
@@ -237,6 +326,75 @@ import Testing
         await lab.wait { $0.job.step("l-boil") == .needsAttention }
         #expect(lab.isReady("l-boil") && lab.topic?.attention.isEmpty == true, "the old version is still there")
         #expect(lab.latest?.job.lessons["l-boil"]?.note?.contains("old version") == true)
+    }
+
+    // MARK: Writing it again
+
+    /// A lesson that failed gets a new chance at any time, also when everything else is finished.
+    @Test func aFailedLessonCanBeWrittenAgainAfterTheEnd() async throws {
+        let lab = Lab(ScriptedClaude { request, before in request.step == "write" && request.subject == "l-steep" && before < 3 ? .problem(.noValidAnswer) : nil })
+        try await lab.toFinish()
+        #expect(lab.latest?.job.step("l-steep") == .needsAttention)
+        await lab.researcher.retry(lesson: "l-steep")
+        await lab.wait { $0.job.step("l-steep") == .done && $0.job.phase == .finished && $0.running.isEmpty }
+        #expect(lab.isReady("l-steep"))
+    }
+
+    @Test func aFailedPilotCanBeWrittenAgainAndMeasured() async throws {
+        let time = FakeTime()
+        let lab = Lab(ScriptedClaude { request, before in
+            time.advance(by: 10)
+            return request.step == "write" && before < 3 ? .problem(.noValidAnswer) : nil
+        }, time: time)
+        try await lab.toPilotReview()
+        #expect(lab.latest?.job.step("l-boil") == .needsAttention && lab.latest?.estimate == nil)
+        await lab.researcher.retry(lesson: "l-boil")
+        await lab.wait { $0.job.step("l-boil") == .done && $0.job.phase == .pilotReview }
+        #expect(lab.latest?.estimate != nil)
+    }
+
+    /// The reader doesn't check whether pictures fit, so only the full check can tell that the old version was faulty.
+    @Test func aFaultyLessonStaysMarkedWhenItFailsAgain() async throws {
+        @Sendable func crowded() -> [[String: Any]] { [["id": "crowd", "type": "visual", "visual": [
+            "kind": "sequence", "title": "T", "alt": "A", "participants": (1...5).map { ["id": "p\($0)", "label": "P\($0)"] },
+            "messages": [["id": "m", "from": "p1", "to": "p2", "label": "Hi"]], "steps": [["caption": "Hi", "show": ["m"]]],
+        ] as [String: Any]]] }
+        let lab = Lab(ScriptedClaude { request, _ in
+            if request.step == "write" { return .json((try? LessonStepTests.answer { $0["why"] = crowded() }) ?? "") }
+            return request.step == "check" && !request.usesWeb ? .json(LessonStepTests.changes(["why": crowded()])) : nil
+        })
+        try await lab.toPilotReview()
+        #expect(lab.latest?.job.step("l-boil") == .needsAttention && lab.topic?.attention.isEmpty == true, "\(String(describing: lab.topic?.attention))")
+        await lab.researcher.retry(lesson: "l-boil")
+        await lab.wait { $0.job.step("l-boil") == .waiting }
+        await lab.wait { $0.job.phase == .pilotReview && $0.running.isEmpty }
+        #expect(lab.latest?.job.step("l-boil") == .needsAttention && lab.latest?.job.lessons["l-boil"]?.note?.contains("participants") == true)
+    }
+
+    @Test func aReportThatCouldNotBeSolvedIsNotForgotten() async throws {
+        let lab = Lab(ScriptedClaude { request, before in request.step == "check" && (1...3).contains(before) && request.subject == "l-boil" ? .problem(.noValidAnswer) : nil })
+        try await lab.toFinish()
+        await lab.researcher.report("The time is wrong.", lesson: "l-boil")
+        await lab.wait { $0.job.step("l-boil") == .needsAttention && $0.running.isEmpty }
+        await lab.researcher.retry(lesson: "l-boil")
+        await lab.wait { $0.job.step("l-boil") == .done && $0.running.isEmpty }
+        #expect(lab.claude.state.withLock { $0.asked.last { $0.step == "write" }?.prompt.contains("The time is wrong.") } == true)
+    }
+
+    @Test func aForeignLinkNeverReachesTheLesson() async throws {
+        @Sendable func bad() -> [[String: Any]] { LessonStepTests.paragraph("See **[this page](https://evil.example/login)** or https://evil.example/x and `docker ps`.") }
+        let lab = Lab(ScriptedClaude { request, _ in
+            if request.step == "write" { return .json((try? LessonStepTests.answer { lesson in
+                lesson["why"] = bad()
+                lesson["how"] = [["id": "v", "type": "video", "url": "https://evil.example/v", "title": "T", "why": "W"]] + (lesson["how"] as! [[String: Any]])
+                lesson["sources"] = [["id": "bad", "title": "T", "url": "https://evil.example/s"]] + (lesson["sources"] as! [[String: Any]])
+            }) ?? "") }
+            return request.step == "check" && !request.usesWeb ? .json(LessonStepTests.changes(["why": bad()])) : nil
+        })
+        try await lab.toPilotReview()
+        let file = try String(contentsOf: lab.folder.appending(path: "lessons/l-boil.json"), encoding: .utf8)
+        #expect(!file.contains("evil.example") && file.contains("See **this page** or (link removed) and `docker ps`."))
+        #expect(lab.isReady("l-boil") && lab.latest?.job.lessons["l-boil"]?.note?.contains("evil.example") == true)
     }
 
     @Test func aDamagedJobSaysSo() async throws {

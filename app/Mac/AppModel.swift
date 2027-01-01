@@ -42,6 +42,8 @@ enum Place: Hashable, Sendable {
     @ObservationIgnored private let narrator = SystemNarrator()
     @ObservationIgnored private var saving: Task<Void, Never>?
 
+    @ObservationIgnored private var hasStarted = false
+
     init(roots: [URL], supportFolder: URL) {
         topicsFolder = supportFolder.appending(path: "Topics")
         library = TopicLibrary(roots: roots + [topicsFolder])
@@ -50,6 +52,8 @@ enum Place: Hashable, Sendable {
 
     /// Loads everything and opens the lesson that was open last.
     func start() async {
+        guard !hasStarted else { return }
+        hasStarted = true
         topics = await Task.detached { [library] in library.load() }.value
         do {
             events = try await store.load()

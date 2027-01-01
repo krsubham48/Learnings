@@ -181,7 +181,13 @@ extension Steps {
             result.missing = planned.items.filter { judged[$0]?.taught != true }.reduce(into: [:]) { $0[$1] = judged[$1]?.missing ?? "The fact check did not say." }
             return result
         }
-        return finished(checked, faults)
+        var result = finished(checked, faults)
+        // What three tries could not repair is shown with a note, but never with a link nobody checked.
+        if !faults.isEmpty {
+            let known = pages(notes, result.claims)
+            result.lesson.removeLinks { known.contains($0.page) }
+        }
+        return result
     }
 
     // MARK: Both
@@ -200,12 +206,16 @@ extension Steps {
         return outcome
     }
 
-    private func issues(_ lesson: Lesson, _ planned: PlannedLesson, _ notes: SourceNotes, claims: [Claim] = []) -> [ValidationIssue] {
+    /// The pages a lesson may link to: those in the notes, and those the fact check read.
+    private func pages(_ notes: SourceNotes, _ claims: [Claim]) -> Set<String> {
+        Set((notes.sources.map(\.url) + notes.videos.map(\.url) + claims.compactMap { $0.source.flatMap(URL.init(string:)) }).map(\.page))
+    }
+
+    func issues(_ lesson: Lesson, _ planned: PlannedLesson, _ notes: SourceNotes, claims: [Claim] = []) -> [ValidationIssue] {
         let ref = LessonRef(planned.id, title: planned.title, minutes: planned.minutes, essential: planned.essential, dependsOn: planned.dependsOn)
-        let pages = notes.sources.map(\.url) + notes.videos.map(\.url) + claims.compactMap { $0.source.flatMap(URL.init(string:)) }
-        let known = Set(pages.map(\.page))
+        let known = pages(notes, claims)
         return LessonCheck.issues(in: lesson, ref: ref, mediaFolder: media) + lesson.links.filter { !known.contains($0.url.page) }.map {
-            ValidationIssue(path: $0.path, message: "links to \($0.url.absoluteString), which is not in the notes")
+            ValidationIssue(path: $0.path, message: "links to \($0.url.absoluteString), which is not in the notes. If it is only an example, write it as `code`")
         }
     }
 }
@@ -222,17 +232,43 @@ extension Lesson {
         // Text can hold links anywhere, also in a caption or a question.
         func search(_ value: Any, _ path: String) {
             switch value {
-            case let text as String:
-                let plain = text.replacing(/`[^`]*`/, with: "")
-                found += plain.matches(of: /\]\(\s*([^)\s]+)/).map { (path, URL(string: String($0.1)) ?? URL(string: "invalid:")!) }
+            case let text as String: found += LessonText.links(in: text).map { (path, $0) }
             case let list as [Any]: for (index, item) in list.enumerated() { search(item, "\(path)[\(index)]") }
             case let object as [String: Any]:
-                for (key, item) in object.sorted(by: { $0.key < $1.key }) where !["code", "command", "output", "url"].contains(key) { search(item, path.isEmpty ? key : "\(path).\(key)") }
+                for (key, item) in object.sorted(by: { $0.key < $1.key }) where !Self.plainText.contains(key) { search(Self.asShown(item, key), path.isEmpty ? key : "\(path).\(key)") }
             default: break
             }
         }
         if let data = try? JSONEncoder().encode(self), let object = try? JSONSerialization.jsonObject(with: data) { search(object, "") }
         return found
+    }
+
+    /// Shown letter by letter, so an address in it is never a link.
+    private static let plainText: Set = ["code", "command", "output", "url"]
+
+    /// The reader shows an accepted answer as `code`.
+    private static func asShown(_ value: Any, _ key: String) -> Any {
+        key == "accepted" ? (value as? [String] ?? []).map { "`\($0)`" } : value
+    }
+
+    /// Takes out every link to a page that isn't known, and sources and videos behind such links.
+    mutating func removeLinks(unless isKnown: (URL) -> Bool) {
+        sources.removeAll { !isKnown($0.url) }
+        func cleaned(_ value: Any, _ key: String) -> Any {
+            switch value {
+            case let text as String where key == "accepted": LessonText.links(in: "`\(text)`").allSatisfy(isKnown) ? text : text.replacing("`", with: "")
+            case let text as String: Self.plainText.contains(key) ? text : LessonText.removingLinks(from: text, unless: isKnown)
+            case let list as [Any]: list.filter { item in
+                guard let block = item as? [String: Any], block["type"] as? String == "video", let url = (block["url"] as? String).flatMap(URL.init(string:)) else { return true }
+                return isKnown(url)
+            }.map { cleaned($0, key) }
+            case let object as [String: Any]: Dictionary(uniqueKeysWithValues: object.map { ($0, cleaned($1, $0)) })
+            default: value
+            }
+        }
+        guard let data = try? JSONEncoder().encode(self), let object = try? JSONSerialization.jsonObject(with: data),
+              let clean = try? JSONSerialization.data(withJSONObject: cleaned(object, "")), let lesson = try? JSONDecoder().decode(Lesson.self, from: clean) else { return }
+        self = lesson
     }
 
     /// Answers and review dates are stored by id. A question or card that stayed the same keeps its id, and a different one never takes over an old id.

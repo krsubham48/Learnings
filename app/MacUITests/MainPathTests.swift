@@ -86,6 +86,25 @@ import XCTest
         keepPicture(of: app, "coverage")
     }
 
+    /// Research takes days, so a closed window must not end it.
+    func testClosingTheWindowKeepsTheAppGoing() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--support-dir", FileManager.default.temporaryDirectory.appending(path: "learnings-ui-\(UUID().uuidString)").path]
+        app.launch()
+        let new = app.buttons["new-topic"]
+        XCTAssertTrue(new.waitForExistence(timeout: 20))
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(new.waitForNonExistence(timeout: 5))
+        RunLoop.current.run(until: .now + 1)
+        XCTAssertNotEqual(app.state, .notRunning, "it still works in the background")
+
+        // What a click on the Dock icon does.
+        let url = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "io.github.krsubham48.learnings").first?.bundleURL)
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        XCTAssertTrue(new.waitForExistence(timeout: 10), "the window comes back")
+    }
+
     private func keepPicture(of app: XCUIApplication, _ name: String) {
         let picture = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         picture.name = name

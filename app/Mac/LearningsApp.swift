@@ -18,6 +18,7 @@ import SwiftUI
         let recorded = Self.argument("--fake-claude").map { RecordedClaude(folder: $0) }
         let research = ResearchModel(topicsFolder: model.topicsFolder, settings: recorded == nil ? .load() : EngineSettings(), claude: recorded)
         research.onChange = { await model.reload(topic: $0) }
+        research.onNeeded = { NSApplication.shared.dockTile.badgeLabel = $0 == 0 ? nil : "\($0)" }
         if recorded == nil { research.onSettings = { $0.save() } }
         (_model, _research) = (State(initialValue: model), State(initialValue: research))
         delegate.research = research
@@ -49,6 +50,7 @@ import SwiftUI
             .environment(\.readingScale, readingScale)
             .tint(Color.appAccent)
             .frame(minWidth: 900, minHeight: 600)
+            // Runs each time the window opens. Both start only once.
             .task {
                 await model.start()
                 await research.start()
@@ -84,19 +86,5 @@ import SwiftUI
         let arguments = CommandLine.arguments
         guard let flag = arguments.firstIndex(of: name), arguments.indices.contains(flag + 1) else { return nil }
         return URL(filePath: arguments[flag + 1])
-    }
-}
-
-/// Ends Claude's runs before the app closes, so none of them goes on unseen.
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
-    var research: ResearchModel?
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let research, research.snapshots.values.contains(where: { !$0.running.isEmpty }) else { return .terminateNow }
-        Task {
-            await research.stop()
-            sender.reply(toApplicationShouldTerminate: true)
-        }
-        return .terminateLater
     }
 }

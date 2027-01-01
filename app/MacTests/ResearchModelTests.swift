@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import LearningsCore
 import LearningsEngine
@@ -134,5 +135,37 @@ private final class Here {}
         let desk = Desk(claude: InstalledClaude { nil })
         _ = await desk.research.add(title: "Tea", focus: "", known: [])
         await desk.wait { if case .needsYou(let text) = desk.research.snapshots["tea"]?.waiting { text.contains("Install it") } else { false } }
+    }
+
+    /// The window can be closed and opened again while research goes on. That must not start anything a second time.
+    @Test func openingTheWindowAgainStartsNothing() async throws {
+        let first = Desk()
+        _ = await first.research.add(title: "Tea", focus: "", known: [])
+        await first.wait { first.phase() == .review }
+        await first.research.stop()
+        let second = Desk(folder: first.folder, claude: RecordedClaude(folder: first.folder))
+        await second.research.start()
+        await second.research.approve(topic: "tea")
+        func wait() -> Waiting? { second.research.snapshots["tea"]?.waiting }
+        await second.wait("trouble") { if case .retry = wait() { true } else { false } }
+        let before = wait()
+        await second.research.start()
+        try await Task.sleep(for: .milliseconds(80))
+        #expect(wait() == before, "a wait that is going on is not cut short")
+    }
+
+    /// Without this, closing the only window quits the app and ends the research.
+    @Test func closingTheWindowDoesNotQuit() {
+        let delegate: any NSApplicationDelegate = AppDelegate()
+        #expect(delegate.applicationShouldTerminateAfterLastWindowClosed?(.shared) == false)
+    }
+
+    /// Shown on the Dock icon, because the window may be closed for days.
+    @Test func theAppSaysWhenThePersonIsNeeded() async {
+        let desk = Desk(delay: .milliseconds(20))
+        var counts: [Int] = []
+        desk.research.onNeeded = { counts.append($0) }
+        await desk.tea(to: .finished)
+        #expect(counts == [1, 0, 1, 0], "the syllabus, then the first lesson")
     }
 }

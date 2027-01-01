@@ -25,6 +25,8 @@ public enum ClaudeProblem: Error, Equatable, Sendable {
     case stopped
     /// The CLI said something we don't understand, most likely because an update changed it.
     case unreadable(version: String, detail: String)
+    /// It was given tools we did not ask for, so it was stopped before it could use them.
+    case extraTools(version: String, [String])
 }
 
 /// Reads what `claude --output-format stream-json` prints. Everything that depends on the CLI's format is here.
@@ -36,6 +38,9 @@ struct ClaudeStream {
     private var rejectedUntil: Date?
     private var result: [String: Any]?
     private var odd: String?
+    /// A line that began well and can't be read. At the very end it only means that Claude was cut off.
+    private var halfLine: String?
+    private var extraTools: [String] = []
     private static let allowedTools: Set = ["WebSearch", "WebFetch", "StructuredOutput"]
 
     init(model: String) {
@@ -44,18 +49,18 @@ struct ClaudeStream {
 
     /// Returns false when the run must end now.
     mutating func read(_ line: Data) -> Bool {
+        odd = odd ?? halfLine
+        halfLine = nil
         guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let type = object["type"] as? String else {
-            odd = odd ?? String(decoding: line.prefix(200), as: UTF8.self)
+            let text = String(decoding: line.prefix(200), as: UTF8.self)
+            if text.hasPrefix("{") { halfLine = text } else { odd = odd ?? text }
             return true
         }
         switch type {
         case "system" where object["subtype"] as? String == "init":
             version = object["claude_code_version"] as? String ?? version
-            let extra = Set(object["tools"] as? [String] ?? []).subtracting(Self.allowedTools)
-            if !extra.isEmpty {
-                odd = "Claude was given tools we did not ask for: \(extra.sorted().joined(separator: ", "))"
-                return false
-            }
+            extraTools = Set(object["tools"] as? [String] ?? []).subtracting(Self.allowedTools).sorted()
+            if !extraTools.isEmpty { return false }
         case "rate_limit_event": readUsage(object["rate_limit_info"] as? [String: Any] ?? [:])
         case "assistant": errorCode = object["error"] as? String ?? errorCode
         case "result": result = object
@@ -72,16 +77,17 @@ struct ClaudeStream {
             if window["status"] as? String == "rejected" { rejectedUntil = max(rejectedUntil ?? resetsAt, resetsAt) }
             return UsageWindow(used: used, resetsAt: resetsAt)
         }
-        usage = UsageWindows(fiveHour: window("five_hour"), weekly: window("seven_day"), at: .now)
+        usage = UsageWindows(fiveHour: window("five_hour") ?? usage?.fiveHour, weekly: window("seven_day") ?? usage?.weekly, at: .now)
         if info["status"] as? String == "rejected", rejectedUntil == nil { rejectedUntil = date(info["resetsAt"]) }
     }
 
     /// The answer as JSON and the cost, or what went wrong.
     func finish(_ end: LineProcess.End) throws(ClaudeProblem) -> (answer: Data, cost: Double) {
+        if !extraTools.isEmpty { throw .extraTools(version: version, extraTools) }
         guard let result else {
             if let odd { throw .unreadable(version: version, detail: odd) }
             if end.wasSilent { throw .busy("Claude stopped answering.") }
-            if end.errors.localizedCaseInsensitiveContains("option") || end.errors.localizedCaseInsensitiveContains("--") {
+            if end.errors.contains(/(?i)error: (unknown|option|too many|missing|required|invalid)/) {
                 throw .unreadable(version: version, detail: String(end.errors.prefix(200)))
             }
             throw .busy("Claude stopped before it was finished.")

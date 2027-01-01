@@ -46,7 +46,7 @@ extension ResearchJob {
         guard gapRounds < Self.gapRounds else { return false }
         var hasWork = false
         for row in Coverage.rows(syllabus, self) {
-            guard case .missing(let reason) = row.status, let home = row.lessons.first(where: { step($0.id) == .done || lessons[$0.id]?.request != nil }) else { continue }
+            guard case .missing(let reason) = row.status, let home = row.lessons.first(where: { step($0.id) == .done || (lessons[$0.id]?.request != nil && step($0.id) != .needsAttention) }) else { continue }
             hasWork = true
             if gapRounds == 0 {
                 // Its own lesson should teach it, with facts that are looked up again.

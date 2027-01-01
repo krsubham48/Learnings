@@ -29,6 +29,8 @@ public enum Waiting: Equatable, Sendable {
     case retry(at: Date, reason: String)
     /// Only the person can solve this. Says what to do.
     case needsYou(String)
+    /// The CLI doesn't tell how much of the allowance is used, so nothing would stop at the limits.
+    case unmeasured
 }
 
 /// Everything a screen needs to show about one topic's research.
@@ -59,7 +61,15 @@ public actor Researcher {
     private var running: [ResearchTask: Task<Void, Never>] = [:]
     private var probe: Task<Void, Never>?
     private var alarm: Task<Void, Never>?
-    private var busyCount = 0
+    /// Times in a row that something went wrong. Decides how long to wait.
+    private var setbacks = 0
+    /// How many of them happened while doing real work, and how many were answers we don't understand.
+    private var failedWork = 0, strangeAnswers = 0
+    /// After trouble, a tiny question shows whether Claude can be reached before more is asked.
+    private var isShaken = false
+    /// Tasks that failed since the last success, and how often each one failed while others worked.
+    private var doubtful: Set<ResearchTask> = []
+    private var strikes: [ResearchTask: Int] = [:]
     private var isStopped = false
 
     public init(topicFolder: URL, claude: any ClaudeRunning, settings: EngineSettings, time: EngineTime = .real) {
@@ -95,7 +105,7 @@ public actor Researcher {
     public func resume() {
         load()
         guard job != nil else { return }
-        (waiting, busyCount) = (nil, 0)
+        (waiting, setbacks, failedWork, strangeAnswers) = (nil, 0, 0, 0)
         alarm?.cancel()
         save { $0.isPaused = false }
         advance()
@@ -148,13 +158,27 @@ public actor Researcher {
         advance()
     }
 
-    /// Gives a lesson that failed a new chance, from its facts on.
+    /// Gives a lesson that failed a new chance, from its facts on. What was wrong with it is not forgotten.
     public func retry(lesson: String) {
+        guard job?.step(lesson) == .needsAttention else { return }
         save { job in
-            guard job.step(lesson) == .needsAttention else { return }
-            job.lessons[lesson] = LessonWork(step: .waiting)
+            job.lessons[lesson]?.step = .waiting
+            job.lessons[lesson]?.note = nil
             job.researched.remove(lesson)
+            // These phases only wait for the person, so the work goes back to the one before.
+            switch job.phase {
+            case .pilotReview: job.phase = .pilot
+            case .finished: job.phase = .writing
+            default: break
+            }
         }
+        advance()
+    }
+
+    /// The person accepts that nothing can stop at the limits.
+    public func goOnUnmeasured() {
+        save { $0.isUnmeasured = true }
+        if waiting == .unmeasured { waiting = nil }
         advance()
     }
 
@@ -180,10 +204,11 @@ public actor Researcher {
     private func advance() {
         defer { show() }
         guard !isStopped, let job, waiting == nil, probe == nil else { return }
-        let next = Planner.next(job, syllabus, running: Set(running.keys), slots: settings.runsAtOnce)
+        let next = Planner.next(job, syllabus, running: Set(running.keys), slots: settings.runsAtOnce, doubtful: doubtful)
         if next.isEmpty { return running.isEmpty && !job.isPaused ? finishPhase() : () }
 
-        if running.isEmpty, usage.map({ time.now().timeIntervalSince($0.at) > 600 }) ?? true { return readUsage() }
+        // Nothing new starts on old numbers or after trouble. What is running may bring news. Otherwise a tiny question does.
+        if isShaken || (!isMeasured && job.isUnmeasured != true) { return running.isEmpty ? readUsage() : () }
         if case .wait(let until, let reason) = UsageGuard.decide(usage, limits: settings.limits, now: time.now()) {
             return wait(.usage(until: until, reason: reason), until: until.addingTimeInterval(60))
         }
@@ -200,17 +225,30 @@ public actor Researcher {
 
     private func finished(_ task: ResearchTask, _ problem: (any Error)?) {
         running[task] = nil
-        if let problem { handle(problem, in: task) } else { busyCount = 0 }
+        if let problem { handle(problem, in: task) } else { worked(task) }
         advance()
     }
+
+    private func worked(_ task: ResearchTask) {
+        (setbacks, failedWork, strangeAnswers, isShaken) = (0, 0, 0, false)
+        strikes[task] = nil
+        // Claude works, so whatever failed before this has a problem of its own.
+        for other in doubtful where other != task { strikes[other, default: 0] += 1 }
+        doubtful = []
+    }
+
+    /// The CLI told not long ago how much of the allowance is used.
+    private var isMeasured: Bool { usage.map { time.now().timeIntervalSince($0.at) <= 600 } ?? false }
 
     /// A tiny run, because only an answer from Claude says how much of the allowance is used.
     private func readUsage(then done: (@Sendable () async -> Void)? = nil) {
         probe = Task {
-            do { try await steps().readUsage() } catch { handle(error, in: nil) }
+            do {
+                if let usage = try await steps().readUsage() { took(usage) }
+                isShaken = false
+                if !isMeasured, job?.isUnmeasured != true { waiting = .unmeasured }
+            } catch { handle(error, in: nil) }
             probe = nil
-            // Usage that stays unknown must not stop the work.
-            if usage == nil { usage = UsageWindows(fiveHour: nil, weekly: nil, at: time.now()) } else { usage?.at = time.now() }
             await done?()
             advance()
         }
@@ -253,21 +291,17 @@ public actor Researcher {
         case ClaudeProblem.limitReached(let until):
             let until = until ?? time.now().addingTimeInterval(3600)
             wait(.usage(until: until, reason: "Your Claude allowance is used up."), until: until.addingTimeInterval(60))
-        case ClaudeProblem.busy(let reason):
-            let minutes = [1.0, 5, 15]
-            guard waiting == nil else { break }
-            guard busyCount < minutes.count else { return waiting = .needsYou("Claude can't be reached. \(reason)") }
-            let at = time.now().addingTimeInterval(minutes[busyCount] * 60)
-            busyCount += 1
-            wait(.retry(at: at, reason: reason), until: at)
+        case ClaudeProblem.busy(let reason): setback(reason, in: task)
+        case ClaudeProblem.unreadable(let version, let detail):
+            setback("This version of Claude Code (\(version)) answers in a way Learnings doesn't understand. \(detail)", in: task, isStrange: true)
+        case ClaudeProblem.extraTools(let version, let tools):
+            waiting = .needsYou("This version of Claude Code (\(version)) gives Claude tools that Learnings didn't ask for (\(tools.joined(separator: ", "))), so it was stopped.")
         case ClaudeProblem.signedOut:
             waiting = .needsYou("Claude is signed out. Open Terminal, run `claude`, sign in, and then try again.")
         case ClaudeProblem.notInstalled:
             waiting = .needsYou("Claude Code wasn't found on this Mac. Install it, or choose where it is in Settings.")
         case ClaudeProblem.unknownModel(let model):
             waiting = .needsYou("Claude doesn't know the model “\(model)”. Choose another one in Settings.")
-        case ClaudeProblem.unreadable(let version, let detail):
-            waiting = .needsYou("This version of Claude Code (\(version)) answers in a way Learnings doesn't understand. \(detail)")
         case ClaudeProblem.noValidAnswer, ClaudeProblem.tooExpensive:
             fail(task, problem as? ClaudeProblem == .tooExpensive ? "It needed far more work than expected and was stopped." : "Claude gave no usable answer, three times.")
         case let problem as StepProblem:
@@ -278,9 +312,41 @@ public actor Researcher {
         }
     }
 
+    /// Waits and tries again by itself, at first soon and later once an hour, so a night without internet needs nobody.
+    /// A task that fails while others work is put aside. When no work succeeds, no lesson is to blame, and the person is asked.
+    private func setback(_ reason: String, in task: ResearchTask?, isStrange: Bool = false) {
+        if let task {
+            doubtful.insert(task)
+            if strikes[task, default: 0] >= 2 {
+                strikes[task] = nil
+                doubtful.remove(task)
+                return fail(task, "Claude stopped in the middle of it, three times. \(reason)")
+            }
+        }
+        isShaken = true
+        // Two runs that fail together are one setback.
+        guard waiting == nil else { return }
+        if task != nil { failedWork += 1 }
+        if isStrange { strangeAnswers += 1 }
+        guard failedWork <= 6, strangeAnswers <= 3 else {
+            return waiting = .needsYou(isStrange ? reason : "Claude answers, but its work failed \(failedWork) times in a row. \(reason)")
+        }
+        let minutes = [1.0, 5, 15]
+        let at = time.now().addingTimeInterval((setbacks < minutes.count ? minutes[setbacks] : 60) * 60)
+        setbacks += 1
+        wait(.retry(at: at, reason: reason), until: at)
+    }
+
     /// One lesson, or the lessons of one module, can't be made. The others go on.
     private func fail(_ task: ResearchTask?, _ reason: String) {
-        func mark(_ lessons: [String], _ note: String) { save { job in for id in lessons { job.lessons[id] = LessonWork(step: .needsAttention, note: note, taught: job.lessons[id]?.taught) } } }
+        func mark(_ lessons: [String], _ note: String) {
+            save { job in
+                for id in lessons {
+                    job.lessons[id, default: LessonWork(step: .waiting)].step = .needsAttention
+                    job.lessons[id]?.note = note
+                }
+            }
+        }
         switch task {
         case .write(let id), .check(let id): mark([id], reason)
         case .sources(let id):
@@ -309,9 +375,11 @@ public actor Researcher {
         }
     }
 
-    private func took(_ usage: UsageWindows) {
-        self.usage = usage
-        self.usage?.at = time.now()
+    private func took(_ new: UsageWindows) {
+        // A report without numbers says nothing, and must not erase the last ones.
+        guard new.fiveHour != nil || new.weekly != nil else { return }
+        usage = UsageWindows(fiveHour: new.fiveHour ?? usage?.fiveHour, weekly: new.weekly ?? usage?.weekly, at: time.now())
+        if job?.isUnmeasured != nil { save { $0.isUnmeasured = nil } }
         show()
     }
 
@@ -343,7 +411,9 @@ public actor Researcher {
         case .check(let id):
             guard let (syllabus, lesson, notes) = try material(id) else { return }
             guard let draft = try store.load(LessonOutcome.self, "draft-\(id)") else { return save { $0.lessons[id]?.step = .waiting } }
-            try accept(await steps.check(draft, lesson: lesson, in: syllabus, notes: notes, request: job.lessons[id]?.request), lesson: id)
+            let result = try await steps.check(draft, lesson: lesson, in: syllabus, notes: notes, request: job.lessons[id]?.request)
+            let claims = try store.load(LessonOutcome.self, "result-\(id)")?.claims ?? []
+            try accept(result, lesson: id, hasGoodVersion: current(id).map { steps.issues($0, lesson, notes, claims: claims).isEmpty } ?? false)
         }
     }
 
@@ -352,26 +422,30 @@ public actor Researcher {
         return (syllabus, lesson, try store.load(SourceNotes.self, "notes-\(module.id)") ?? SourceNotes(sources: [], facts: [], images: [], videos: [], notFound: []))
     }
 
-    /// The version people read now, when it is a good one.
+    /// The version people read now, when the reader finds nothing wrong with it.
     private func current(_ id: String) -> Lesson? {
         guard let loaded = TopicLibrary(roots: []).load(folder: topicFolder), loaded.attention[id] == nil, case .ready(let lesson) = loaded.lessons[id] else { return nil }
         return lesson
     }
 
-    private func accept(_ result: LessonOutcome, lesson id: String) throws {
+    private func accept(_ result: LessonOutcome, lesson id: String, hasGoodVersion: Bool) throws {
         let old = job?.lessons[id], isGood = result.faults.isEmpty
         let faults = result.faults.prefix(5).joined(separator: "\n")
-        if !isGood, current(id) != nil {
+        if !isGood, hasGoodVersion {
             // A rewrite never makes a good lesson worse. A gap it could not close shows on Coverage.
             return save { job in
-                job.lessons[id] = old?.isReported == true
-                    ? LessonWork(step: .needsAttention, note: "The new version still had faults, so the old version stays.\n\(faults)", taught: old?.taught, missing: old?.missing)
-                    : LessonWork(step: .done, taught: old?.taught, missing: result.missing.merging(old?.missing ?? [:]) { $1 })
+                guard old?.isReported == true else { return job.lessons[id] = LessonWork(step: .done, taught: old?.taught, missing: result.missing.merging(old?.missing ?? [:]) { $1 }) }
+                job.lessons[id]?.step = .needsAttention
+                job.lessons[id]?.note = "The new version still had faults, so the old version stays.\n\(faults)"
             }
         }
         try store.save(result, as: "result-\(id)")
         try JobStore(folder: topicFolder.appending(path: "lessons")).save(result.lesson, as: id)
-        save { $0.lessons[id] = LessonWork(step: isGood ? .done : .needsAttention, note: isGood ? nil : faults, taught: result.covers, missing: result.missing) }
+        save { job in
+            job.lessons[id] = isGood
+                ? LessonWork(step: .done, taught: result.covers, missing: result.missing)
+                : LessonWork(step: .needsAttention, note: faults, request: old?.request, isReported: old?.isReported, taught: result.covers, missing: result.missing)
+        }
     }
 
     // MARK: Disk

@@ -30,11 +30,15 @@ enum AddResult: Equatable {
 
     /// Called when a topic's lessons changed on disk.
     @ObservationIgnored var onChange: (String) async -> Void = { _ in }
+    /// Called with how many topics wait for the person, when that changes.
+    @ObservationIgnored var onNeeded: (Int) -> Void = { _ in }
     @ObservationIgnored var onSettings: (EngineSettings) -> Void = { _ in }
     @ObservationIgnored private let topicsFolder: URL
     @ObservationIgnored private let queue: ClaudeQueue
     @ObservationIgnored private let chosenProgram: Chosen
     @ObservationIgnored private var researchers: [String: Researcher] = [:]
+    @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var needed = 0
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
 
     private final class Chosen: Sendable {
@@ -52,6 +56,8 @@ enum AddResult: Equatable {
 
     /// Goes on with everything that was not finished when the app was closed.
     func start() async {
+        guard !hasStarted else { return }
+        hasStarted = true
         let folders = (try? FileManager.default.contentsOfDirectory(at: topicsFolder, includingPropertiesForKeys: nil)) ?? []
         for folder in folders where FileManager.default.fileExists(atPath: folder.appending(path: "research/job.json").path) {
             await researcher(folder.lastPathComponent).resumeUnlessPaused()
@@ -109,6 +115,7 @@ enum AddResult: Equatable {
 
     func continueAfterPilot(topic: String) async { await researchers[topic]?.continueAfterPilot() }
     func pause(topic: String) async { await researchers[topic]?.pause() }
+    func goOnUnmeasured(topic: String) async { await researchers[topic]?.goOnUnmeasured() }
     func resume(topic: String) async { await researchers[topic]?.resume() }
     func report(_ problem: String, lesson: LessonKey) async { await researchers[lesson.topic]?.report(problem, lesson: lesson.lesson) }
     func retry(_ lesson: LessonKey) async { await researchers[lesson.topic]?.retry(lesson: lesson.lesson) }
@@ -134,6 +141,11 @@ enum AddResult: Equatable {
         if snapshot.job.phase == .review, let edited = edited[id] { snapshot.syllabus = edited }
         snapshots[id] = snapshot
         stayAwake(snapshots.values.contains { !$0.running.isEmpty })
+        let nowNeeded = snapshots.values.count(where: \.isHeldUp)
+        if nowNeeded != needed {
+            needed = nowNeeded
+            onNeeded(nowNeeded)
+        }
         if snapshot.onDisk != old?.onDisk { await onChange(id) }
     }
 

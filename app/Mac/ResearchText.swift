@@ -4,16 +4,24 @@ import LearningsEngine
 // The words the research screens use, apart from the views so they can be tested.
 
 extension ResearchSnapshot {
-    /// The research waits for a decision by the person.
-    var isYourTurn: Bool {
-        if case .needsYou = waiting { return true }
-        return [.review, .pilotReview].contains(job.phase) || (job.phase == .finished && !needsAttention.isEmpty)
+    /// Nothing goes on until the person decides.
+    var isHeldUp: Bool { needsHelp || [.review, .pilotReview].contains(job.phase) }
+
+    /// There is something for the person to do.
+    var isYourTurn: Bool { isHeldUp || (job.phase == .finished && !needsAttention.isEmpty) }
+
+    private var needsHelp: Bool {
+        switch waiting {
+        case .needsYou, .unmeasured: true
+        default: false
+        }
     }
 
     var headline: String {
-        if case .needsYou = waiting { return "Needs your help" }
+        if needsHelp { return "Needs your help" }
         if job.isPaused { return "Paused" }
         if case .usage = waiting { return "Waiting for your allowance" }
+        if case .retry = waiting { return "Waiting for Claude" }
         return switch job.phase {
         case .collecting: "Finding the best sources"
         case .arranging: "Planning the lessons"

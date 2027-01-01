@@ -31,6 +31,8 @@ Your progress is kept in `~/Library/Application Support/Learnings`.
 
 ## What Claude may do
 
-Each run can only search the web and read public pages, or has no tools at all. It can't read your files or run commands. A filter stops searches and addresses that contain your account email or user name, and answers that contain them are refused. Research pauses at 80% of the 5-hour allowance and 70% of the weekly one, which you can change in Settings.
+Each run can only search the web and read public pages, or has no tools at all. It can't read your files or run commands. A filter stops searches and addresses that contain your account email or user name, and answers that contain them are refused. Research pauses at 80% of the 5-hour allowance and 70% of the weekly one, which you can change in Settings. If Claude Code stops saying how much is used, the app asks you before it goes on.
+
+Research goes on when you close the window, and stops when you quit the app. It waits out a lost connection by itself. A number on the Dock icon means that a topic waits for your decision.
 
 A lesson is a JSON file made only of blocks the app knows how to draw. The app never runs code that came with a lesson.

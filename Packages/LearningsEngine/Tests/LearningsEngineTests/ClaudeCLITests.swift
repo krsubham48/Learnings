@@ -57,8 +57,23 @@ import Testing
         let claude = ClaudeCLI(executable: script("echo '\(line)'; exec sleep 30"), workFolder: temporaryFolder(), privateWords: [])
         let start = ContinuousClock.now
         let problem = await #expect(throws: ClaudeProblem.self) { try await claude.run(request(web: true)) { _ in } }
-        guard case .unreadable("9.9.9", let detail) = problem else { Issue.record("\(String(describing: problem))"); return }
-        #expect(detail.contains("Bash") && ContinuousClock.now - start < .seconds(5))
+        #expect(problem == .extraTools(version: "9.9.9", ["Bash"]) && ContinuousClock.now - start < .seconds(5))
+    }
+
+    /// A Claude that was stopped or crashed is not a changed Claude.
+    @Test(arguments: [#"printf '{"type":"assistant","mess'"#, "echo 'warning -- this option is slow' >&2"])
+    func dyingInTheMiddleIsWorthAnotherTry(end: String) async {
+        let line = #"{"type":"system","subtype":"init","tools":["StructuredOutput"],"claude_code_version":"2.1.358"}"#
+        let claude = ClaudeCLI(executable: script("cat > /dev/null; echo '\(line)'; \(end); exit 1"), workFolder: temporaryFolder(), privateWords: [])
+        let problem = await #expect(throws: ClaudeProblem.self) { try await claude.run(request()) { _ in } }
+        guard case .busy = problem else { Issue.record("\(String(describing: problem))"); return }
+    }
+
+    @Test func aReportWithoutNumbersKeepsTheLastOnes() {
+        var stream = ClaudeStream(model: "opus")
+        _ = stream.read(Data(#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","unifiedWindows":{"five_hour":{"utilization":0.79,"resetsAt":1893456000}}}}"#.utf8))
+        _ = stream.read(Data(#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","resetsAt":1893456000}}"#.utf8))
+        #expect(stream.usage?.fiveHour?.used == 0.79)
     }
 
     @Test func cancellingStopsTheProcess() async throws {

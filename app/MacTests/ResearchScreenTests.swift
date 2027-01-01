@@ -63,6 +63,8 @@ enum Course {
             "signals": LessonWork(step: .needsAttention, note: "how[2]: links to https://example.com/, which is not in the notes")]) { $1 })),
         ("allowance", Course.snapshot(.writing, waiting: .usage(until: .now.addingTimeInterval(5400), reason: "80% of the 5-hour allowance is used."), steps: Course.done("problem"))),
         ("signed-out", Course.snapshot(.writing, waiting: .needsYou("Claude is signed out. Open Terminal, run `claude`, sign in, and then try again."), steps: Course.done("problem"))),
+        ("unmeasured", Course.snapshot(.writing, waiting: .unmeasured, steps: Course.done("problem"))),
+        ("offline", Course.snapshot(.writing, waiting: .retry(at: .now.addingTimeInterval(3600), reason: "Claude can't be reached."), steps: Course.done("problem"))),
         ("paused", Course.snapshot(.writing, steps: Course.done("problem")) { $0.isPaused = true }),
         ("finished", Course.snapshot(.finished, steps: Course.done("problem", "process", "stops", "signals", "limits", "escapes", "by-hand"))),
     ]
@@ -134,8 +136,8 @@ enum Course {
 
     @Test func headlines() {
         #expect(Self.states.map(\.1.headline) == [
-            "Finding the best sources", "Check the syllabus", "Writing the first lesson", "Judge the first lesson", "Writing lessons, 3 of 7", "Waiting for your allowance", "Needs your help", "Paused", "All 7 lessons are ready"])
-        #expect(Self.states.map(\.1.isYourTurn) == [false, true, false, true, false, false, true, false, false])
+            "Finding the best sources", "Check the syllabus", "Writing the first lesson", "Judge the first lesson", "Writing lessons, 3 of 7", "Waiting for your allowance", "Needs your help", "Needs your help", "Waiting for Claude", "Paused", "All 7 lessons are ready"])
+        #expect(Self.states.map(\.1.isYourTurn) == [false, true, false, true, false, false, true, true, false, false, false])
     }
 
     // MARK: Changing the syllabus

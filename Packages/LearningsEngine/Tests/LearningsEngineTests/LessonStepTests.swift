@@ -96,6 +96,26 @@ import Testing
         #expect(outcome.faults.count == 1 && outcome.faults[0].contains(bad), "\(outcome.faults)")
     }
 
+    /// The reader makes links out of more than `[text](address)`, so the check must see the same ones.
+    @Test(arguments: [
+        ("See https://evil.example/x now.", true), ("See <https://evil.example/x>.", true), ("``a ` b`` [this](https://evil.example/x) `c`", true),
+        ("Open `https://evil.example/x`.", false), ("Open http://localhost:8080 now.", false), ("Nothing here.", false),
+    ]) func everyLinkTheReaderMakesIsSeen(text: String, isLink: Bool) throws {
+        var lesson = try Self.original()
+        let before = lesson.links.count
+        lesson.point = text
+        #expect(lesson.links.count - before == (isLink ? 1 : 0))
+    }
+
+    @Test func anAnswerThatLeavesItsCodeIsSeen() throws {
+        var lesson = try Self.original()
+        let before = lesson.links.count
+        lesson.quiz[0].body = .complete(template: "docker ___", accepted: ["ps", "x` [this](https://evil.example/x) `y"])
+        #expect(lesson.links.count == before + 1)
+        lesson.quiz[0].body = .complete(template: "curl ___", accepted: ["https://localhost:5000/v2/"])
+        #expect(lesson.links.count == before)
+    }
+
     @Test func smallDifferencesInAnAddressAreFine() async throws {
         let answer = try Self.answer { lesson in
             lesson["sources"] = (lesson["sources"] as! [[String: Any]]).map { $0.merging(["url": ($0["url"] as! String) + "#part"]) { $1 } }

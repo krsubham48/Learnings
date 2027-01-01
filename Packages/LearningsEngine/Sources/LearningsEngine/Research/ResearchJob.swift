@@ -46,6 +46,8 @@ public struct ResearchJob: Codable, Equatable, Identifiable, Sendable {
     public var researched: Set<String> = []
     public var lessons: [String: LessonWork] = [:]
     public var gapRounds = 0
+    /// The person lets it go on although the CLI doesn't tell how much of the allowance is used.
+    public var isUnmeasured: Bool?
 
     public var id: String { topic }
 
@@ -70,10 +72,11 @@ extension Syllabus {
 }
 
 public enum Planner {
-    /// What to start now, most important first. `slots` is how many runs may go on at once.
-    public static func next(_ job: ResearchJob, _ syllabus: Syllabus?, running: Set<ResearchTask>, slots: Int) -> [ResearchTask] {
+    /// What to start now, most important first. `slots` is how many runs may go on at once. `doubtful` tasks failed lately, so the others go first.
+    public static func next(_ job: ResearchJob, _ syllabus: Syllabus?, running: Set<ResearchTask>, slots: Int, doubtful: Set<ResearchTask> = []) -> [ResearchTask] {
         guard !job.isPaused else { return [] }
-        return Array(wanted(job, syllabus, running).filter { !running.contains($0) }.prefix(max(0, slots - running.count)))
+        let free = wanted(job, syllabus, running).filter { !running.contains($0) }
+        return Array((free.filter { !doubtful.contains($0) } + free.filter(doubtful.contains)).prefix(max(0, slots - running.count)))
     }
 
     private static func wanted(_ job: ResearchJob, _ syllabus: Syllabus?, _ running: Set<ResearchTask>) -> [ResearchTask] {

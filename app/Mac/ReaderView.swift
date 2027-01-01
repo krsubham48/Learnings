@@ -116,7 +116,7 @@ struct ReaderView: View {
     /// Only for lessons Claude wrote. The sample can't be researched again.
     @ViewBuilder private func reportButton(_ key: LessonKey) -> some View {
         if let research, let job = research.snapshots[key.topic]?.job {
-            if job.lessons[key.lesson]?.request != nil {
+            if job.lessons[key.lesson]?.request != nil, job.step(key.lesson) != .needsAttention {
                 Label("Claude will look into your report", systemImage: "clock").foregroundStyle(.secondary)
             } else {
                 Button("Report a problem…", systemImage: "flag") { isReporting = true }

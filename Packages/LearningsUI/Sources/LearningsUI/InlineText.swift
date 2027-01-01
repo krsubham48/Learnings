@@ -24,8 +24,7 @@ public struct InlineText: View {
     }
 
     static func styled(_ markdown: String, size: CGFloat) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        var text = (try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown)
+        var text = LessonText.parse(markdown)
         for run in text.runs {
             if run.inlinePresentationIntent?.contains(.code) == true {
                 text[run.range].font = .system(size: size * 0.92, design: .monospaced)

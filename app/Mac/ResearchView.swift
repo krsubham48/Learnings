@@ -95,6 +95,14 @@ struct ResearchPage: View {
                 Text(text).textSelection(.enabled)
                 Button("Try again") { Task { await research.resume(topic: topic) } }.accessibilityIdentifier("try-again")
             }
+        case .unmeasured:
+            box(.danger) {
+                Text("Claude Code didn't say how much of your allowance is used, so Learnings can't pause at your limits. If you go on without limits, research may use up the whole allowance.")
+                HStack {
+                    Button("Try again") { Task { await research.resume(topic: topic) } }.accessibilityIdentifier("try-again")
+                    Button("Go on without limits") { Task { await research.goOnUnmeasured(topic: topic) } }
+                }
+            }
         case .usage(let until, let reason) where !job.isPaused:
             box(.control) { Text("\(reason) It goes on by itself \(until.spoken()).") }
         case .retry(let at, let reason) where !job.isPaused:
