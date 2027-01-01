@@ -13,4 +13,4 @@ Every lesson Claude writes later will look and read like this one, so this is th
 | Do the quizzes feel useful? | |
 | What would you change? | |
 
-Stage 2 (research with Claude) starts after this.
+**Verdict, 2027-01-01: good.** No changes asked for. Stage 2 (research with Claude) is next.

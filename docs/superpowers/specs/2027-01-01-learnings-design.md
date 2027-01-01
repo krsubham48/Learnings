@@ -116,6 +116,7 @@ The engine finds these itself. They are listed so we can judge whether its first
 ### Running the Claude CLI
 - The app runs your installed `claude` in the background under your existing login. A test run worked from a bare environment like the one a Mac app starts with.
 - It can use only web search and web reading. It gets no shell and no file access, so a malicious web page cannot make it act on your Mac. Your plugins, hooks and personal settings are switched off for these runs.
+- **Privacy lock.** The CLI always tells Claude your account email, and no documented setting turns that off. So a check of our own runs before every search and page visit, and blocks it if it contains your email or Mac user name, or points at your home network. **[My call, added 2027-01-01 after testing]**
 - Answers come back as structured data that matches our lesson format.
 - **Usage guard.** The CLI reports how much of your 5-hour and weekly allowance is used, and when each resets. The app shows both, pauses at 80% of the 5-hour window or 70% of the weekly one, and continues after the reset. You can change both limits. **[My call]**
 - **Pilot first.** For a new topic, the app finishes one lesson, measures what it used, and estimates the whole topic before continuing. **[My call]**
