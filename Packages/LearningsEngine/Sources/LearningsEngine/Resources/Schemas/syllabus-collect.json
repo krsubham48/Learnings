@@ -1,0 +1,134 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "title",
+  "summary",
+  "sources",
+  "items"
+ ],
+ "properties": {
+  "title": {
+   "type": "string",
+   "description": "the topic's usual name"
+  },
+  "summary": {
+   "type": "string",
+   "description": "one sentence"
+  },
+  "sources": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "url",
+     "kind",
+     "sections"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "title": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string",
+      "description": "the page that holds its table of contents"
+     },
+     "kind": {
+      "enum": [
+       "official",
+       "standard",
+       "exam",
+       "book",
+       "course",
+       "other"
+      ]
+     },
+     "sections": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "title",
+        "items"
+       ],
+       "properties": {
+        "title": {
+         "type": "string",
+         "description": "as the source writes it"
+        },
+        "items": {
+         "type": "array",
+         "items": {
+          "type": "string",
+          "description": "small letters, numbers and dashes, at most 60 characters",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+         },
+         "description": "checklist ids this section leads to"
+        },
+        "skipped": {
+         "type": "string",
+         "description": "why it leads to none"
+        }
+       }
+      },
+      "description": "its table of contents, complete at the level of chapters or main pages"
+     },
+     "version": {
+      "type": "string",
+      "description": "version or date"
+     }
+    }
+   }
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "text",
+     "level",
+     "sources"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "text": {
+      "type": "string",
+      "description": "one thing a person should know or be able to do"
+     },
+     "level": {
+      "enum": [
+       "basics",
+       "core",
+       "advanced",
+       "expert"
+      ]
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "description": "small letters, numbers and dashes, at most 60 characters",
+       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+      },
+      "description": "ids of the sources it comes from"
+     }
+    }
+   }
+  }
+ }
+}

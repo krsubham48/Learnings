@@ -1,0 +1,153 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "sources",
+  "facts",
+  "images",
+  "videos",
+  "notFound"
+ ],
+ "properties": {
+  "sources": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "url",
+     "kind"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "title": {
+      "type": "string"
+     },
+     "url": {
+      "type": "string",
+      "description": "https; a page you have read"
+     },
+     "kind": {
+      "enum": [
+       "official",
+       "standard",
+       "exam",
+       "book",
+       "course",
+       "other"
+      ]
+     },
+     "version": {
+      "type": "string",
+      "description": "version or date the page is about"
+     }
+    }
+   }
+  },
+  "facts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lesson",
+     "text",
+     "source"
+    ],
+    "properties": {
+     "lesson": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "text": {
+      "type": "string",
+      "description": "one fact, command with output, number, default or failure, complete enough to write from"
+     },
+     "source": {
+      "type": "string",
+      "description": "id of a source above"
+     },
+     "quote": {
+      "type": "string",
+      "description": "the source's own words, at most 30, when wording or numbers matter"
+     }
+    }
+   }
+  },
+  "images": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lesson",
+     "commonsFile",
+     "why"
+    ],
+    "properties": {
+     "lesson": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "commonsFile": {
+      "type": "string",
+      "description": "name on Wikimedia Commons, such as File:Example.svg"
+     },
+     "why": {
+      "type": "string"
+     }
+    }
+   },
+   "description": "only where a real picture teaches more than a diagram; usually none"
+  },
+  "videos": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "lesson",
+     "url",
+     "title",
+     "why"
+    ],
+    "properties": {
+     "lesson": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "url": {
+      "type": "string",
+      "description": "https"
+     },
+     "title": {
+      "type": "string"
+     },
+     "why": {
+      "type": "string"
+     },
+     "startMinute": {
+      "type": "integer"
+     }
+    }
+   },
+   "description": "only talks whose transcript you could read"
+  },
+  "notFound": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "what you looked for and could not find"
+  }
+ }
+}

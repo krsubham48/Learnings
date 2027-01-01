@@ -7,7 +7,7 @@ let package = Package(
     products: [.library(name: "LearningsEngine", targets: ["LearningsEngine"])],
     dependencies: [.package(path: "../LearningsCore")],
     targets: [
-        .target(name: "LearningsEngine", dependencies: ["LearningsCore"]),
+        .target(name: "LearningsEngine", dependencies: ["LearningsCore"], resources: [.copy("Resources/Prompts"), .copy("Resources/Schemas")]),
         .testTarget(
             name: "LearningsEngineTests",
             dependencies: ["LearningsEngine", "LearningsCore", .product(name: "SampleTopic", package: "LearningsCore")],

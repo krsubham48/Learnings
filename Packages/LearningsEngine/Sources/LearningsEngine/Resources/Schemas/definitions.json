@@ -1,0 +1,2354 @@
+{
+ "$defs": {
+  "tone": {
+   "enum": [
+    "neutral",
+    "compute",
+    "network",
+    "storage",
+    "control",
+    "success",
+    "danger"
+   ],
+   "description": "meaning of the colour: compute = things that run, network = traffic, storage = files and data, control = decisions and settings, success = healthy, danger = broken"
+  },
+  "icon": {
+   "enum": [
+    "person",
+    "laptop",
+    "server",
+    "container",
+    "image",
+    "database",
+    "file",
+    "folder",
+    "lock",
+    "key",
+    "shield",
+    "globe",
+    "gear",
+    "clock",
+    "bug",
+    "cloud",
+    "process",
+    "network"
+   ]
+  },
+  "sceneItem": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "label",
+    "rank"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "short, unique within this visual"
+    },
+    "label": {
+     "type": "string",
+     "description": "at most 28 characters"
+    },
+    "rank": {
+     "type": "integer",
+     "description": "place along the flow among its siblings, from 0; items with the same rank are drawn next to each other"
+    },
+    "detail": {
+     "type": "string",
+     "description": "a few words"
+    },
+    "icon": {
+     "$ref": "#/$defs/icon"
+    },
+    "tone": {
+     "$ref": "#/$defs/tone"
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/sceneItem"
+     },
+     "description": "makes this a group; at most 3 levels deep"
+    }
+   }
+  },
+  "treeNode": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "label"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "short, unique within this visual"
+    },
+    "label": {
+     "type": "string"
+    },
+    "detail": {
+     "type": "string"
+    },
+    "tone": {
+     "$ref": "#/$defs/tone"
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/treeNode"
+     }
+    }
+   }
+  },
+  "visual": {
+   "anyOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "boxes, groups and arrows, with things moving along the arrows",
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "items",
+      "edges"
+     ],
+     "properties": {
+      "kind": {
+       "const": "scene"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "items": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/sceneItem"
+       },
+       "description": "at most 12 boxes; at most 2 with the same rank when labels are long, so it fits a phone"
+      },
+      "edges": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "from",
+         "to"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "from": {
+          "type": "string"
+         },
+         "to": {
+          "type": "string"
+         },
+         "label": {
+          "type": "string",
+          "description": "at most 28 characters"
+         },
+         "dashed": {
+          "type": "boolean"
+         }
+        }
+       }
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "who says what to whom, in order",
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "participants",
+      "messages"
+     ],
+     "properties": {
+      "kind": {
+       "const": "sequence"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "participants": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "at most 28 characters"
+         },
+         "tone": {
+          "$ref": "#/$defs/tone"
+         }
+        }
+       },
+       "description": "2 to 4"
+      },
+      "messages": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "from",
+         "to",
+         "label"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "from": {
+          "type": "string"
+         },
+         "to": {
+          "type": "string"
+         },
+         "label": {
+          "type": "string",
+          "description": "short; fits in 2 lines"
+         },
+         "reply": {
+          "type": "boolean"
+         }
+        }
+       }
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "mode",
+      "layers"
+     ],
+     "properties": {
+      "kind": {
+       "const": "layers"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "mode": {
+       "enum": [
+        "stack",
+        "wrap"
+       ],
+       "description": "stack: slabs, first one at the bottom. wrap: boxes inside boxes, first one outside"
+      },
+      "layers": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "at most 28 characters"
+         },
+         "detail": {
+          "type": "string"
+         },
+         "tone": {
+          "$ref": "#/$defs/tone"
+         }
+        }
+       }
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "files, process trees, certificate chains",
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "root"
+     ],
+     "properties": {
+      "kind": {
+       "const": "tree"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "root": {
+       "$ref": "#/$defs/treeNode"
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "tables of boxes: packet headers, permissions, pods on nodes",
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "columns",
+      "cells"
+     ],
+     "properties": {
+      "kind": {
+       "const": "grid"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "columns": {
+       "type": "integer",
+       "description": "at most 8; 4 or fewer for words"
+      },
+      "cells": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "very short"
+         },
+         "detail": {
+          "type": "string",
+          "description": "very short"
+         },
+         "span": {
+          "type": "integer",
+          "description": "columns it takes, default 1"
+         },
+         "tone": {
+          "$ref": "#/$defs/tone"
+         }
+        }
+       },
+       "description": "row by row; spans must fill whole rows"
+      },
+      "columnLabels": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "rowLabels": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "unit",
+      "end",
+      "lanes"
+     ],
+     "properties": {
+      "kind": {
+       "const": "timeline"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "unit": {
+       "type": "string",
+       "description": "such as s or ms"
+      },
+      "end": {
+       "type": "number"
+      },
+      "lanes": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label",
+         "bars"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "short"
+         },
+         "bars": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label",
+            "start",
+            "end"
+           ],
+           "properties": {
+            "id": {
+             "type": "string",
+             "description": "short, unique within this visual"
+            },
+            "label": {
+             "type": "string",
+             "description": "short"
+            },
+            "start": {
+             "type": "number"
+            },
+            "end": {
+             "type": "number"
+            },
+            "tone": {
+             "$ref": "#/$defs/tone"
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "markers": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label",
+         "at"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "short"
+         },
+         "at": {
+          "type": "number"
+         }
+        }
+       }
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "only with real numbers from the notes",
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "form",
+      "xLabel",
+      "yLabel",
+      "series"
+     ],
+     "properties": {
+      "kind": {
+       "const": "chart"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "form": {
+       "enum": [
+        "line",
+        "area",
+        "bar"
+       ]
+      },
+      "xLabel": {
+       "type": "string"
+      },
+      "yLabel": {
+       "type": "string"
+      },
+      "series": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label",
+         "points"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "short"
+         },
+         "points": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "x",
+            "y"
+           ],
+           "properties": {
+            "x": {
+             "type": "number"
+            },
+            "y": {
+             "type": "number"
+            },
+            "label": {
+             "type": "string",
+             "description": "bar charts: the category"
+            }
+           }
+          },
+          "description": "at least 2"
+         },
+         "tone": {
+          "$ref": "#/$defs/tone"
+         }
+        }
+       }
+      },
+      "rules": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "label",
+         "y"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "label": {
+          "type": "string",
+          "description": "short"
+         },
+         "y": {
+          "type": "number"
+         }
+        }
+       },
+       "description": "horizontal lines, such as a limit"
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "code with notes; steps highlight the notes' ids",
+     "required": [
+      "kind",
+      "title",
+      "alt",
+      "language",
+      "code",
+      "notes"
+     ],
+     "properties": {
+      "kind": {
+       "const": "codeWalk"
+      },
+      "title": {
+       "type": "string"
+      },
+      "alt": {
+       "type": "string",
+       "description": "the picture in one or two sentences, for someone who can't see it"
+      },
+      "language": {
+       "type": "string"
+      },
+      "code": {
+       "type": "string"
+      },
+      "notes": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "from",
+         "to",
+         "text"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "description": "short, unique within this visual"
+         },
+         "from": {
+          "type": "integer",
+          "description": "first line, from 1"
+         },
+         "to": {
+          "type": "integer",
+          "description": "last line"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       }
+      },
+      "steps": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "caption"
+        ],
+        "properties": {
+         "caption": {
+          "type": "string",
+          "description": "what happens in this step, at most 140 characters"
+         },
+         "narration": {
+          "type": "string",
+          "description": "spoken instead of the caption; plain words, no symbols"
+         },
+         "show": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that appear in this step; a part that any step shows is hidden before it"
+         },
+         "hide": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids that disappear"
+         },
+         "highlight": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "description": "ids to light up in this step only"
+         },
+         "relabel": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "id",
+            "label"
+           ],
+           "properties": {
+            "id": {
+             "type": "string"
+            },
+            "label": {
+             "type": "string",
+             "description": "at most 28 characters"
+            }
+           }
+          },
+          "description": "new names, kept for the later steps"
+         },
+         "moves": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": [
+            "edge"
+           ],
+           "properties": {
+            "edge": {
+             "type": "string",
+             "description": "id of a scene edge"
+            },
+            "label": {
+             "type": "string",
+             "description": "one or two words"
+            },
+            "reverse": {
+             "type": "boolean"
+            }
+           }
+          },
+          "description": "scene only: something that travels along an arrow in this step"
+         }
+        }
+       },
+       "description": "1 to 10 steps, usually 3 to 6, each showing one change. Leave out only for a tapDiagram question"
+      }
+     }
+    }
+   ]
+  },
+  "block": {
+   "anyOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "text"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "heading"
+      },
+      "text": {
+       "type": "string"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "text"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "paragraph"
+      },
+      "text": {
+       "type": "string",
+       "description": "at most 90 words; **bold**, *italics*, `code` and [links](https://…) work, HTML doesn't"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "kind",
+      "text"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "callout"
+      },
+      "kind": {
+       "enum": [
+        "keyIdea",
+        "pitfall",
+        "inPractice",
+        "analogy"
+       ]
+      },
+      "text": {
+       "type": "string"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "language",
+      "code"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "code"
+      },
+      "language": {
+       "type": "string",
+       "description": "such as bash, yaml, dockerfile, json, go"
+      },
+      "code": {
+       "type": "string"
+      },
+      "highlight": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "description": "line numbers, from 1"
+      },
+      "caption": {
+       "type": "string"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "entries"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "terminal"
+      },
+      "entries": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "command"
+        ],
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "output": {
+          "type": "string",
+          "description": "exactly what it prints"
+         }
+        }
+       }
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "header",
+      "rows"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "table"
+      },
+      "header": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "at most 5"
+      },
+      "rows": {
+       "type": "array",
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "description": "each as long as the header"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "items"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "steps"
+      },
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "description": "the first time a new word is used",
+     "required": [
+      "id",
+      "type",
+      "term",
+      "definition"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "term"
+      },
+      "term": {
+       "type": "string"
+      },
+      "definition": {
+       "type": "string"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "file",
+      "alt"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "image"
+      },
+      "file": {
+       "type": "string",
+       "description": "a file name from the list of saved images, never anything else"
+      },
+      "alt": {
+       "type": "string"
+      },
+      "caption": {
+       "type": "string"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "url",
+      "title",
+      "why"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "video"
+      },
+      "url": {
+       "type": "string",
+       "description": "https; from the notes"
+      },
+      "title": {
+       "type": "string"
+      },
+      "why": {
+       "type": "string",
+       "description": "what to watch for"
+      },
+      "startMinute": {
+       "type": "integer"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "visual"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "visual"
+      },
+      "visual": {
+       "$ref": "#/$defs/visual"
+      }
+     }
+    }
+   ]
+  },
+  "question": {
+   "anyOf": [
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "options"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "single"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "text",
+         "explanation"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         },
+         "explanation": {
+          "type": "string",
+          "description": "why it is right or wrong"
+         },
+         "correct": {
+          "type": "boolean"
+         }
+        }
+       },
+       "description": "exactly 1 correct"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "options"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "multiple"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "text",
+         "explanation"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         },
+         "explanation": {
+          "type": "string",
+          "description": "why it is right or wrong"
+         },
+         "correct": {
+          "type": "boolean"
+         }
+        }
+       },
+       "description": "at least 1 correct and 1 wrong"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "items"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "order"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "items": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "text"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         }
+        }
+       },
+       "description": "3 or more, in the right order, all different"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "pairs"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "match"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "pairs": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "left",
+         "right"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "left": {
+          "type": "string"
+         },
+         "right": {
+          "type": "string"
+         }
+        }
+       },
+       "description": "3 or more, all different"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "template",
+      "accepted"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "complete"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "template": {
+       "type": "string",
+       "description": "a command with exactly one ___"
+      },
+      "accepted": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "every right answer"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "command",
+      "options"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "predict"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "command": {
+       "type": "string"
+      },
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "text",
+         "explanation"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         },
+         "explanation": {
+          "type": "string",
+          "description": "why it is right or wrong"
+         },
+         "correct": {
+          "type": "boolean"
+         }
+        }
+       },
+       "description": "exactly 1 correct"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "visual",
+      "correct"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "tapDiagram"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "visual": {
+       "$ref": "#/$defs/visual"
+      },
+      "correct": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "description": "ids to tap; not an arrow, not a codeWalk"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      },
+      "notes": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "id of a wrong part: why it is wrong"
+      }
+     }
+    },
+    {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "type",
+      "prompt",
+      "explanation",
+      "evidence",
+      "options"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "description": "short, unique within the lesson; small letters, numbers and dashes"
+      },
+      "type": {
+       "const": "diagnose"
+      },
+      "prompt": {
+       "type": "string"
+      },
+      "explanation": {
+       "type": "string",
+       "description": "shown after answering"
+      },
+      "evidence": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "command"
+        ],
+        "properties": {
+         "command": {
+          "type": "string"
+         },
+         "output": {
+          "type": "string",
+          "description": "exactly what it prints"
+         }
+        }
+       },
+       "description": "what someone sees on a broken system"
+      },
+      "options": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "text",
+         "explanation"
+        ],
+        "properties": {
+         "id": {
+          "type": "string"
+         },
+         "text": {
+          "type": "string"
+         },
+         "explanation": {
+          "type": "string",
+          "description": "why it is right or wrong"
+         },
+         "correct": {
+          "type": "boolean"
+         }
+        }
+       },
+       "description": "exactly 1 correct"
+      },
+      "placement": {
+       "type": "boolean",
+       "description": "true when it shows that someone already knows this lesson"
+      }
+     }
+    }
+   ]
+  },
+  "lesson": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "everything outside deeper, except code and terminal output, has at most 1400 words",
+   "required": [
+    "point",
+    "outcomes",
+    "why",
+    "how",
+    "example",
+    "pitfalls",
+    "deeper",
+    "quiz",
+    "cards",
+    "sources"
+   ],
+   "properties": {
+    "point": {
+     "type": "string",
+     "description": "the whole lesson in one sentence, at most 30 words"
+    },
+    "outcomes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "1 to 4; what the reader can do afterwards, starting with a verb"
+    },
+    "why": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/block"
+     },
+     "description": "the problem it solves"
+    },
+    "how": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/block"
+     },
+     "description": "how it works, around at least one visual"
+    },
+    "example": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/block"
+     },
+     "description": "a worked example with real commands or code"
+    },
+    "pitfalls": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/block"
+     },
+     "description": "what goes wrong in practice and how you would notice"
+    },
+    "deeper": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/block"
+     },
+     "description": "internals and edge cases; collapsed at first, may be empty"
+    },
+    "quiz": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/question"
+     },
+     "description": "3 to 6, of different types"
+    },
+    "cards": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "front",
+       "back"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "short, unique within the lesson; small letters, numbers and dashes"
+       },
+       "front": {
+        "type": "string",
+        "description": "one short question"
+       },
+       "back": {
+        "type": "string",
+        "description": "one short answer"
+       }
+      }
+     },
+     "description": "3 to 6 things worth remembering"
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "title",
+       "url"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "description": "short, unique within the lesson; small letters, numbers and dashes"
+       },
+       "title": {
+        "type": "string"
+       },
+       "url": {
+        "type": "string",
+        "description": "only addresses from the notes"
+       },
+       "version": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   }
+  },
+  "plannedLesson": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "id",
+    "title",
+    "goal",
+    "minutes",
+    "essential",
+    "dependsOn",
+    "items"
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "description": "small letters, numbers and dashes, at most 60 characters",
+     "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "title": {
+     "type": "string"
+    },
+    "goal": {
+     "type": "string",
+     "description": "what the reader can do afterwards, in one sentence"
+    },
+    "minutes": {
+     "type": "integer",
+     "description": "5 to 10"
+    },
+    "essential": {
+     "type": "boolean",
+     "description": "needed for a working understanding"
+    },
+    "dependsOn": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "description": "ids of earlier lessons it builds on directly"
+    },
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "description": "1 to 6 checklist ids it teaches"
+    }
+   }
+  }
+ }
+}

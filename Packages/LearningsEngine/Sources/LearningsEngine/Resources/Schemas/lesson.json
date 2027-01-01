@@ -1,0 +1,30 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "lesson",
+  "covers",
+  "wishes"
+ ],
+ "properties": {
+  "lesson": {
+   "$ref": "#/$defs/lesson"
+  },
+  "covers": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "description": "small letters, numbers and dashes, at most 60 characters",
+    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+   },
+   "description": "checklist ids this lesson really teaches"
+  },
+  "wishes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "pictures you wanted but no kind of visual can show; usually none"
+  }
+ }
+}

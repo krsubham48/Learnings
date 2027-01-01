@@ -1,0 +1,47 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "modules"
+ ],
+ "properties": {
+  "modules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "title",
+     "level",
+     "lessons"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "small letters, numbers and dashes, at most 60 characters",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+     },
+     "title": {
+      "type": "string"
+     },
+     "level": {
+      "enum": [
+       "basics",
+       "core",
+       "advanced",
+       "expert"
+      ]
+     },
+     "lessons": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/plannedLesson"
+      }
+     }
+    }
+   },
+   "description": "in learning order"
+  }
+ }
+}
