@@ -1,13 +1,13 @@
 # Learnings
 
-A Mac app (and later an iPhone app) that teaches a software or AI topic completely, from the basics to advanced, in as little time as possible. You name a topic. The Mac app will use the Claude CLI to research it from good sources and turn it into short lessons that work offline, with step-by-step visuals, worked examples and quizzes.
+A Mac app (and later an iPhone app) that teaches a software or AI topic completely, from the basics to advanced, in as little time as possible. You name a topic. The Mac app uses the Claude CLI to research it from good sources and turn it into short lessons that work offline, with step-by-step visuals, worked examples and quizzes.
 
-**Now:** stage 1, the Mac reader. It opens lessons, plays visuals, runs quizzes and remembers progress. It comes with one real lesson about Docker images, and a gallery of every building block.
-**Next:** research with Claude, then review and placement, hands-on labs, and the iPhone app.
+**Now:** stage 2, research with Claude. The app finds good sources, makes a checklist of everything they teach and plans the lessons. You check that plan, then judge one finished lesson before the rest is written. Every claim is checked against its source, and a coverage page shows which lesson teaches what. Lessons come with visuals, quizzes and progress from stage 1.
+**Next:** review and placement, hands-on labs, and the iPhone app.
 
 ## Run it
 
-You need a Mac with macOS 27, Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+You need a Mac with macOS 27, Xcode 27 and [XcodeGen](https://github.com/yonaskolb/XcodeGen). Research also needs [Claude Code](https://claude.com/claude-code), signed in. Reading works without it, and offline.
 
 ```bash
 scripts/run-mac.sh       # build and open the app
@@ -23,9 +23,14 @@ Tests save pictures of every screen in `build/snapshots/`.
 |---|---|
 | `Packages/LearningsCore` | Lesson format, checks, quiz marking, progress. No screens. |
 | `Packages/LearningsUI` | Everything you see in a lesson. Shared by both apps. |
-| `app` | The Mac app |
-| `docs` | [Design](docs/superpowers/specs/2027-01-01-learnings-design.md), [stage 1 plan](docs/superpowers/plans/2027-01-01-stage-1-mac-reader.md), [stage 1 check](docs/acceptance/stage-1.md) |
+| `Packages/LearningsEngine` | Research: runs Claude, checks its answers, keeps to your allowance. Mac only. |
+| `app` | The Mac app. `app/Recorded` has answers that stand in for Claude in tests. |
+| `docs` | [Design](docs/superpowers/specs/2027-01-01-learnings-design.md), [stage 1 plan](docs/superpowers/plans/2027-01-01-stage-1-mac-reader.md), [stage 1 check](docs/acceptance/stage-1.md), [stage 2 plan](docs/superpowers/plans/2027-01-01-stage-2-research-engine.md) |
 
 Your progress is kept in `~/Library/Application Support/Learnings`.
+
+## What Claude may do
+
+Each run can only search the web and read public pages, or has no tools at all. It can't read your files or run commands. A filter stops searches and addresses that contain your account email or user name, and answers that contain them are refused. Research pauses at 80% of the 5-hour allowance and 70% of the weekly one, which you can change in Settings.
 
 A lesson is a JSON file made only of blocks the app knows how to draw. The app never runs code that came with a lesson.

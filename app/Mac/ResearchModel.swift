@@ -103,8 +103,8 @@ enum AddResult: Equatable {
     func approve(topic: String) async {
         guard let syllabus = snapshots[topic]?.syllabus else { return }
         earlier[topic] = nil
-        edited[topic] = nil
         await researchers[topic]?.approve(syllabus)
+        edited[topic] = nil
     }
 
     func continueAfterPilot(topic: String) async { await researchers[topic]?.continueAfterPilot() }
