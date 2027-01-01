@@ -9,12 +9,21 @@ struct VisualCanvas: View {
     var onTap: ((String) -> Void)?
 
     var body: some View {
-        switch visual.kind {
-        case .scene(let scene):
-            SceneVisualView(scene: scene, relabels: visual.steps.flatMap(\.relabel), state: state, step: step, onTap: onTap)
-        default:
-            EmptyView()
+        let relabels = visual.steps.flatMap(\.relabel)
+        Group {
+            switch visual.kind {
+            case .scene(let scene):
+                SceneVisualView(scene: scene, relabels: relabels, state: state, step: step, onTap: onTap)
+            case .sequence(let content): SequenceVisualView(content: content, state: state, onTap: onTap)
+            case .layers(let content): LayersVisualView(content: content, state: state, onTap: onTap)
+            case .tree(let content): TreeVisualView(content: content, state: state, onTap: onTap)
+            case .grid(let content): GridVisualView(content: content, state: state, onTap: onTap)
+            case .timeline(let content): TimelineVisualView(content: content, state: state, onTap: onTap)
+            case .chart(let content): ChartVisualView(content: content, state: state, onTap: onTap)
+            case .codeWalk(let content): CodeWalkView(content: content, state: state, onTap: onTap)
+            }
         }
+        .environment(\.laterLabels, Dictionary(grouping: relabels, by: \.id).mapValues { $0.map(\.label) })
     }
 }
 

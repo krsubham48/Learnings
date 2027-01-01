@@ -1,0 +1,49 @@
+@testable import LearningsCore
+import SwiftUI
+import Testing
+@testable import LearningsUI
+
+@MainActor @Suite struct VisualKindTests {
+    @Test(arguments: Gallery.visuals.map(\.kind.typeName), [361, 680] as [CGFloat])
+    func rendersAtEveryStep(kind: String, width: CGFloat) throws {
+        let visual = Gallery.visuals.first { $0.kind.typeName == kind }!
+        var heights: Set<CGFloat> = []
+        var previous: [ColorScheme: Data] = [:]
+        for index in visual.steps.indices {
+            let canvas = VisualCanvas(visual: visual, state: visual.state(at: index), step: index)
+            let shots = try snapshot(canvas, "\(kind)-\(index)", width: width)
+            for (scheme, shot) in shots {
+                #expect(shot.size.width == width)
+                heights.insert(shot.size.height)
+                #expect(shot.png != previous[scheme], "step \(index + 1) looks the same as the one before")
+                previous[scheme] = shot.png
+            }
+        }
+        #expect(heights.count == 1, "the page must not jump between steps")
+        #expect(heights.first! > 40)
+    }
+
+    @Test(arguments: Gallery.visuals.map(\.kind.typeName)) func biggerTextStillFits(kind: String) throws {
+        let visual = Gallery.visuals.first { $0.kind.typeName == kind }!
+        let shot = try snapshot(VisualCanvas(visual: visual, state: visual.state(at: 99)), "\(kind)-last", width: 680, scale: 1.5)
+        #expect(shot[.light]!.size.width == 680)
+    }
+
+    @Test func barChartRenders() throws {
+        let visual = decode(Visual.self, #"""
+        {"kind":"chart","form":"bar","title":"Image size","alt":"A","xLabel":"Base image","yLabel":"MB",
+         "series":[{"id":"s","label":"Size","tone":"storage","points":[{"x":0,"label":"ubuntu","y":78},{"x":1,"label":"alpine","y":8}]}]}
+        """#)
+        let shot = try snapshot(VisualCanvas(visual: visual, state: visual.state(at: 0)), "chart-bar", width: 361)
+        #expect(shot[.light]!.size.height > 100)
+    }
+
+    @Test func sequenceFitsAMessageToItself() throws {
+        let visual = decode(Visual.self, #"""
+        {"kind":"sequence","title":"T","alt":"A","participants":[{"id":"a","label":"Client"},{"id":"b","label":"Server"}],
+         "messages":[{"id":"m","from":"b","to":"b","label":"Checks the password"},{"id":"n","from":"b","to":"a","label":"OK","reply":true}]}
+        """#)
+        let shot = try snapshot(VisualCanvas(visual: visual, state: visual.state(at: 0)), "sequence-self", width: 361)
+        #expect(shot[.light]!.size.width == 361)
+    }
+}

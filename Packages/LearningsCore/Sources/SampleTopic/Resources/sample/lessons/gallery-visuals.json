@@ -130,8 +130,8 @@
       "kind": "chart", "form": "line", "title": "CPU limits and throttling", "xLabel": "Seconds", "yLabel": "CPU cores",
       "alt": "A line of wanted CPU rises above the limit while the line of CPU received stays at the limit.",
       "series": [
-        { "id": "wanted", "label": "Wanted", "tone": "neutral", "points": [ { "x": 0, "y": 0.4 }, { "x": 10, "y": 0.6 }, { "x": 20, "y": 1.4 }, { "x": 30, "y": 1.8 }, { "x": 40, "y": 1.2 }, { "x": 50, "y": 0.5 } ] },
-        { "id": "got", "label": "Received", "tone": "compute", "points": [ { "x": 0, "y": 0.4 }, { "x": 10, "y": 0.6 }, { "x": 20, "y": 1.0 }, { "x": 30, "y": 1.0 }, { "x": 40, "y": 1.0 }, { "x": 50, "y": 0.5 } ] }
+        { "id": "got", "label": "Received", "tone": "compute", "points": [ { "x": 0, "y": 0.4 }, { "x": 10, "y": 0.6 }, { "x": 20, "y": 1.0 }, { "x": 30, "y": 1.0 }, { "x": 40, "y": 1.0 }, { "x": 50, "y": 0.5 } ] },
+        { "id": "wanted", "label": "Wanted", "tone": "neutral", "points": [ { "x": 0, "y": 0.4 }, { "x": 10, "y": 0.6 }, { "x": 20, "y": 1.4 }, { "x": 30, "y": 1.8 }, { "x": 40, "y": 1.2 }, { "x": 50, "y": 0.5 } ] }
       ],
       "rules": [ { "id": "limit", "label": "Limit", "y": 1.0 } ],
       "steps": [

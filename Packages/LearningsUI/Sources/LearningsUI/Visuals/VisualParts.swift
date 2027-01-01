@@ -95,3 +95,24 @@ struct ArrowShape: Shape {
         return path
     }
 }
+
+extension EnvironmentValues {
+    /// The labels each part gets in later steps, so room for the longest is there from the start.
+    @Entry var laterLabels: [String: [String]] = [:]
+}
+
+/// A part's current label, in a space big enough for every label it will have.
+struct PartLabel: View {
+    @Environment(\.laterLabels) private var laterLabels
+    var id: String
+    var label: String
+    var state: VisualState
+    var style = VisualText.label
+
+    var body: some View {
+        ZStack {
+            ForEach(laterLabels[id] ?? [], id: \.self) { Text($0).visual(style).hidden() }
+            Text(state.labels[id] ?? label).visual(style)
+        }
+    }
+}

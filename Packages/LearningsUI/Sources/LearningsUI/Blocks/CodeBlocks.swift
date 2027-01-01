@@ -44,7 +44,7 @@ struct CodeLines: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(isLit ? Color.appAccent.opacity(0.14) : .clear)
+                .background { Rectangle().fill(isLit ? Color.appAccent.opacity(0.14) : .clear) }
                 .overlay(alignment: .leading) { Rectangle().fill(isLit ? Color.appAccent : .clear).frame(width: 3) }
                 .opacity(dimOthers && !isLit ? 0.4 : 1)
             }
