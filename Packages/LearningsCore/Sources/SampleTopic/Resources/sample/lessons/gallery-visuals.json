@@ -1,0 +1,204 @@
+{
+  "formatVersion": 1,
+  "id": "gallery-visuals",
+  "point": "Eight kinds of visual cover most ideas in software, and they all play, pause and step the same way.",
+  "outcomes": ["Recognise each kind of visual", "Try the other four question types"],
+  "why": [
+    { "id": "w-text", "type": "paragraph", "text": "This page is a **gallery**, not a real lesson. Press play on any visual, step through it with the arrow keys, or turn on the speaker to hear it explained." }
+  ],
+  "how": [
+    { "id": "h-scene", "type": "heading", "text": "Scene" },
+    { "id": "v-scene", "type": "visual", "visual": {
+      "kind": "scene", "title": "How a Kubernetes Service finds a pod",
+      "alt": "A client sends a request to a Service inside a cluster. The Service passes it to one of three pods.",
+      "items": [
+        { "id": "client", "label": "Client", "icon": "laptop", "rank": 0 },
+        { "id": "cluster", "label": "Cluster", "rank": 1, "children": [
+          { "id": "service", "label": "Service", "icon": "network", "tone": "network", "rank": 0 },
+          { "id": "pod-a", "label": "Pod A", "icon": "container", "tone": "compute", "rank": 1 },
+          { "id": "pod-b", "label": "Pod B", "icon": "container", "tone": "compute", "rank": 1 },
+          { "id": "pod-c", "label": "Pod C", "icon": "container", "tone": "compute", "rank": 1 }
+        ] }
+      ],
+      "edges": [
+        { "id": "in", "from": "client", "to": "service" },
+        { "id": "to-a", "from": "service", "to": "pod-a" },
+        { "id": "to-b", "from": "service", "to": "pod-b" },
+        { "id": "to-c", "from": "service", "to": "pod-c" }
+      ],
+      "steps": [
+        { "caption": "The client knows one stable address: the Service.", "highlight": ["service"], "moves": [{ "edge": "in", "label": "GET /" }] },
+        { "caption": "The Service passes the request to one pod that is ready.", "highlight": ["pod-a"], "moves": [{ "edge": "to-a", "label": "GET /" }] },
+        { "caption": "Pod A stops being ready, so it gets no new requests.", "hide": ["to-a"], "relabel": [{ "id": "pod-a", "label": "Not ready" }], "highlight": ["pod-a"] },
+        { "caption": "The client notices nothing. The next request goes to Pod B.", "highlight": ["pod-b"], "moves": [{ "edge": "in", "label": "GET /" }, { "edge": "to-b", "label": "GET /" }] }
+      ]
+    } },
+    { "id": "h-sequence", "type": "heading", "text": "Sequence" },
+    { "id": "v-sequence", "type": "visual", "visual": {
+      "kind": "sequence", "title": "A TLS 1.3 handshake",
+      "alt": "Messages between a client and a server that set up an encrypted connection in one round trip.",
+      "participants": [ { "id": "client", "label": "Client" }, { "id": "server", "label": "Server", "tone": "compute" } ],
+      "messages": [
+        { "id": "hello", "from": "client", "to": "server", "label": "Hello + key share" },
+        { "id": "reply", "from": "server", "to": "client", "label": "Hello + key share", "reply": true },
+        { "id": "cert", "from": "server", "to": "client", "label": "Certificate + proof", "reply": true },
+        { "id": "done", "from": "client", "to": "server", "label": "Finished" },
+        { "id": "data", "from": "client", "to": "server", "label": "Encrypted request" }
+      ],
+      "steps": [
+        { "caption": "The client offers its half of a key straight away.", "highlight": ["hello"] },
+        { "caption": "The server answers with its half. Both can now work out the same secret.", "show": ["reply"], "highlight": ["reply"] },
+        { "caption": "Already encrypted, the server proves who it is with its certificate.", "show": ["cert"], "highlight": ["cert"] },
+        { "caption": "The client checks the proof, finishes, and sends its first request.", "show": ["done", "data"], "highlight": ["done", "data"] }
+      ]
+    } },
+    { "id": "h-layers", "type": "heading", "text": "Layers" },
+    { "id": "v-layers", "type": "visual", "visual": {
+      "kind": "layers", "mode": "wrap", "title": "How a request is wrapped for the network",
+      "alt": "An HTTP request inside a TCP segment, inside an IP packet, inside an Ethernet frame.",
+      "layers": [
+        { "id": "ethernet", "label": "Ethernet frame", "detail": "next device", "tone": "network" },
+        { "id": "ip", "label": "IP packet", "detail": "destination machine", "tone": "network" },
+        { "id": "tcp", "label": "TCP segment", "detail": "destination port", "tone": "network" },
+        { "id": "http", "label": "HTTP request", "detail": "GET /index.html", "tone": "compute" }
+      ],
+      "steps": [
+        { "caption": "Your browser starts with a plain HTTP request.", "highlight": ["http"] },
+        { "caption": "TCP adds port numbers, so it reaches the right program.", "show": ["tcp"], "highlight": ["tcp"] },
+        { "caption": "IP adds addresses, so it reaches the right machine.", "show": ["ip"], "highlight": ["ip"] },
+        { "caption": "Ethernet adds the hardware address of the next device on the way.", "show": ["ethernet"], "highlight": ["ethernet"] }
+      ]
+    } },
+    { "id": "h-tree", "type": "heading", "text": "Tree" },
+    { "id": "v-tree", "type": "visual", "visual": {
+      "kind": "tree", "title": "Files inside an nginx container",
+      "alt": "A file tree with configuration, web pages and logs.",
+      "root": { "id": "root", "label": "/", "tone": "storage", "children": [
+        { "id": "etc", "label": "etc/nginx", "tone": "storage", "children": [ { "id": "conf", "label": "nginx.conf", "detail": "main settings", "tone": "control" } ] },
+        { "id": "html", "label": "usr/share/nginx/html", "tone": "storage", "children": [ { "id": "index", "label": "index.html", "detail": "the default page", "tone": "storage" } ] },
+        { "id": "log", "label": "var/log/nginx", "tone": "storage", "children": [ { "id": "access", "label": "access.log", "detail": "linked to the container's output", "tone": "storage" } ] }
+      ] },
+      "steps": [
+        { "caption": "Settings live under etc.", "highlight": ["etc", "conf"] },
+        { "caption": "The pages it serves are under usr/share.", "highlight": ["html", "index"] },
+        { "caption": "Logs go to the container's output, so docker logs can show them.", "highlight": ["log", "access"] }
+      ]
+    } },
+    { "id": "h-grid", "type": "heading", "text": "Grid" },
+    { "id": "v-grid", "type": "visual", "visual": {
+      "kind": "grid", "title": "The IPv4 header", "columns": 4,
+      "alt": "The fields of an IPv4 header laid out four bytes per row.",
+      "columnLabels": ["Byte 0", "Byte 1", "Byte 2", "Byte 3"],
+      "cells": [
+        { "id": "version", "label": "Version", "detail": "+ length" },
+        { "id": "dscp", "label": "Priority" },
+        { "id": "total", "label": "Total length", "span": 2 },
+        { "id": "ident", "label": "Identification", "span": 2 },
+        { "id": "frag", "label": "Fragment info", "span": 2 },
+        { "id": "ttl", "label": "TTL", "tone": "control" },
+        { "id": "proto", "label": "Protocol", "tone": "compute" },
+        { "id": "check", "label": "Header checksum", "span": 2 },
+        { "id": "src", "label": "Source address", "span": 4, "tone": "network" },
+        { "id": "dst", "label": "Destination address", "span": 4, "tone": "network" }
+      ],
+      "steps": [
+        { "caption": "Every row is four bytes. These two rows say where the packet is from and where it is going.", "highlight": ["src", "dst"] },
+        { "caption": "Each router lowers TTL by one. At zero the packet is dropped, so it can't circle forever.", "highlight": ["ttl"] },
+        { "caption": "Protocol says what is inside: 6 means TCP and 17 means UDP.", "highlight": ["proto"] }
+      ]
+    } },
+    { "id": "h-timeline", "type": "heading", "text": "Timeline" },
+    { "id": "v-timeline", "type": "visual", "visual": {
+      "kind": "timeline", "title": "A rolling update", "unit": "s", "end": 60,
+      "alt": "Two old pods are replaced by two new pods, one at a time.",
+      "lanes": [
+        { "id": "old-1", "label": "Old pod 1", "bars": [ { "id": "o1", "label": "v1", "start": 0, "end": 24, "tone": "compute" } ] },
+        { "id": "old-2", "label": "Old pod 2", "bars": [ { "id": "o2", "label": "v1", "start": 0, "end": 48, "tone": "compute" } ] },
+        { "id": "new-1", "label": "New pod 1", "bars": [ { "id": "n1", "label": "v2", "start": 6, "end": 60, "tone": "success" } ] },
+        { "id": "new-2", "label": "New pod 2", "bars": [ { "id": "n2", "label": "v2", "start": 28, "end": 60, "tone": "success" } ] }
+      ],
+      "markers": [ { "id": "ready-1", "label": "Ready", "at": 20 }, { "id": "ready-2", "label": "Ready", "at": 44 } ],
+      "steps": [
+        { "caption": "Two pods run version 1.", "highlight": ["o1", "o2"] },
+        { "caption": "A version 2 pod starts. Nothing old stops until it is ready.", "show": ["n1", "ready-1"], "highlight": ["n1", "ready-1"] },
+        { "caption": "Once it is ready, one old pod stops and the next new one starts.", "show": ["n2", "ready-2"], "highlight": ["n2", "ready-2"] },
+        { "caption": "At no point were fewer than two pods serving traffic." }
+      ]
+    } },
+    { "id": "h-chart", "type": "heading", "text": "Chart" },
+    { "id": "v-chart", "type": "visual", "visual": {
+      "kind": "chart", "form": "line", "title": "CPU limits and throttling", "xLabel": "Seconds", "yLabel": "CPU cores",
+      "alt": "A line of wanted CPU rises above the limit while the line of CPU received stays at the limit.",
+      "series": [
+        { "id": "wanted", "label": "Wanted", "tone": "neutral", "points": [ { "x": 0, "y": 0.4 }, { "x": 10, "y": 0.6 }, { "x": 20, "y": 1.4 }, { "x": 30, "y": 1.8 }, { "x": 40, "y": 1.2 }, { "x": 50, "y": 0.5 } ] },
+        { "id": "got", "label": "Received", "tone": "compute", "points": [ { "x": 0, "y": 0.4 }, { "x": 10, "y": 0.6 }, { "x": 20, "y": 1.0 }, { "x": 30, "y": 1.0 }, { "x": 40, "y": 1.0 }, { "x": 50, "y": 0.5 } ] }
+      ],
+      "rules": [ { "id": "limit", "label": "Limit", "y": 1.0 } ],
+      "steps": [
+        { "caption": "Below the limit, a container gets all the CPU it asks for." , "highlight": ["got"] },
+        { "caption": "This container has a limit of one core.", "show": ["limit"], "highlight": ["limit"] },
+        { "caption": "When it wants more, it is slowed down. It is not killed, only late.", "show": ["wanted"], "highlight": ["wanted"] }
+      ]
+    } },
+    { "id": "h-code", "type": "heading", "text": "Code walk" },
+    { "id": "v-code", "type": "visual", "visual": {
+      "kind": "codeWalk", "title": "A multi-stage Dockerfile", "language": "dockerfile",
+      "alt": "A Dockerfile that compiles a program in one stage and copies only the result into a small final image.",
+      "code": "FROM golang:1.26 AS build\nWORKDIR /src\nCOPY . .\nRUN CGO_ENABLED=0 go build -o /app\n\nFROM scratch\nCOPY --from=build /app /app\nENTRYPOINT [\"/app\"]",
+      "notes": [
+        { "id": "stage-1", "from": 1, "to": 4, "text": "The first stage has the whole Go toolchain. It is only used to build." },
+        { "id": "stage-2", "from": 6, "to": 6, "text": "A new FROM starts again from nothing." },
+        { "id": "copy", "from": 7, "to": 7, "text": "Only the finished program is copied across." }
+      ],
+      "steps": [
+        { "caption": "Stage one compiles the program.", "highlight": ["stage-1"] },
+        { "caption": "Stage two starts from an empty image.", "highlight": ["stage-2"] },
+        { "caption": "The final image holds one file and no compiler.", "highlight": ["copy"] }
+      ]
+    } }
+  ],
+  "example": [
+    { "id": "x-text", "type": "paragraph", "text": "In a real lesson, each visual sits next to the paragraph it explains. Here they are simply listed one after another." }
+  ],
+  "pitfalls": [
+    { "id": "p-text", "type": "paragraph", "text": "A visual that shows everything at once explains nothing. Each step should change one thing." }
+  ],
+  "quiz": [
+    { "id": "q-complete", "type": "complete", "prompt": "Complete the command that starts a container.", "explanation": "`docker run` creates a container from an image and starts it.", "template": "___ nginx", "accepted": ["docker run", "docker container run"] },
+    { "id": "q-predict", "type": "predict", "prompt": "What does this print?", "explanation": "The container runs `echo hello`, prints the text and stops.", "command": "docker run --rm alpine echo hello",
+      "options": [
+        { "id": "a", "text": "`hello`", "explanation": "Right. The words after the image name are the command to run.", "correct": true },
+        { "id": "b", "text": "Nothing, it runs in the background", "explanation": "It would need `-d` for that. By default the output is shown." },
+        { "id": "c", "text": "An error: `alpine` isn't running", "explanation": "`docker run` starts a new container, so nothing needs to be running first." }
+      ] },
+    { "id": "q-tap", "type": "tapDiagram", "prompt": "Which part picks the pod that gets a request?", "explanation": "The Service keeps a list of ready pods and sends each request to one of them.",
+      "visual": { "kind": "scene", "title": "Tap the answer", "alt": "A client, a Service and two pods.",
+        "items": [
+          { "id": "client", "label": "Client", "icon": "laptop", "rank": 0 },
+          { "id": "service", "label": "Service", "icon": "network", "tone": "network", "rank": 1 },
+          { "id": "pod-a", "label": "Pod A", "icon": "container", "tone": "compute", "rank": 2 },
+          { "id": "pod-b", "label": "Pod B", "icon": "container", "tone": "compute", "rank": 2 }
+        ],
+        "edges": [ { "id": "e1", "from": "client", "to": "service" }, { "id": "e2", "from": "service", "to": "pod-a" }, { "id": "e3", "from": "service", "to": "pod-b" } ] },
+      "correct": ["service"],
+      "notes": { "client": "The client only knows the Service's address.", "pod-a": "A pod receives requests. It doesn't choose them.", "pod-b": "A pod receives requests. It doesn't choose them." } },
+    { "id": "q-diagnose", "type": "diagnose", "prompt": "A page won't load at localhost:8080. What is wrong?", "explanation": "No port was published, so nothing on your machine leads to port 80 in the container. Run it again with `-p 8080:80`.",
+      "evidence": [
+        { "command": "docker run -d --name web nginx" },
+        { "command": "docker port web" },
+        { "command": "curl localhost:8080", "output": "curl: (7) Failed to connect to localhost port 8080" }
+      ],
+      "options": [
+        { "id": "a", "text": "No port was published", "explanation": "Right. `docker port` lists nothing, because `-p` is missing.", "correct": true },
+        { "id": "b", "text": "nginx needs `EXPOSE 80`", "explanation": "The nginx image already has it, and `EXPOSE` never opens a port by itself." },
+        { "id": "c", "text": "The container needs `--rm`", "explanation": "`--rm` only removes the container after it stops." }
+      ] }
+  ],
+  "cards": [ { "id": "c1", "front": "What does a Service give you?", "back": "One stable address for a changing set of pods." } ],
+  "sources": [
+    { "id": "s1", "title": "Kubernetes: Service", "url": "https://kubernetes.io/docs/concepts/services-networking/service/", "checked": "2027-01-01" },
+    { "id": "s2", "title": "TLS 1.3 (RFC 8446)", "url": "https://www.rfc-editor.org/rfc/rfc8446", "checked": "2027-01-01" },
+    { "id": "s3", "title": "IPv4 (RFC 791)", "url": "https://www.rfc-editor.org/rfc/rfc791", "checked": "2027-01-01" },
+    { "id": "s4", "title": "Docker: multi-stage builds", "url": "https://docs.docker.com/build/building/multi-stage/", "checked": "2027-01-01" }
+  ]
+}

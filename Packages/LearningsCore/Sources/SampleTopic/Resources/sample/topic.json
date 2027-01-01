@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "id": "sample",
+  "title": "Docker (sample)",
+  "summary": "A hand-written sample that shows what lessons look like.",
+  "levels": [
+    {
+      "id": "basics",
+      "modules": [
+        {
+          "id": "gallery",
+          "title": "Gallery",
+          "lessons": [
+            { "id": "gallery-blocks", "title": "Every block", "minutes": 5 },
+            { "id": "gallery-visuals", "title": "Every visual", "minutes": 8, "dependsOn": ["gallery-blocks"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

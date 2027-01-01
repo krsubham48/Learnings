@@ -1,0 +1,81 @@
+{
+  "formatVersion": 1,
+  "id": "gallery-blocks",
+  "point": "Every lesson is built from the same small set of blocks, so you always know where to look.",
+  "outcomes": ["Recognise each kind of block", "Try four of the eight question types"],
+  "why": [
+    { "id": "w-text", "type": "paragraph", "text": "This page is a **gallery**, not a real lesson. It shows each reading block once, using small Docker examples, so you can judge how they look." },
+    { "id": "w-term", "type": "term", "term": "Container", "definition": "A running process that is kept apart from the rest of the system, with its own view of files, network and other processes." }
+  ],
+  "how": [
+    { "id": "h-heading", "type": "heading", "text": "A heading inside a section" },
+    { "id": "h-key", "type": "callout", "kind": "keyIdea", "text": "An image is the template. A container is one running copy of it." },
+    { "id": "h-analogy", "type": "callout", "kind": "analogy", "text": "An image is a recipe, and a container is a meal cooked from it. You can cook many meals from one recipe." },
+    {
+      "id": "h-visual", "type": "visual",
+      "visual": {
+        "kind": "layers", "mode": "stack", "title": "A small visual",
+        "alt": "Three read-only image layers with a writable layer on top.",
+        "layers": [
+          { "id": "base", "label": "Base system", "detail": "read-only", "tone": "storage" },
+          { "id": "deps", "label": "Dependencies", "detail": "read-only", "tone": "storage" },
+          { "id": "app", "label": "Your app", "detail": "read-only", "tone": "storage" },
+          { "id": "rw", "label": "Writable layer", "detail": "this container only", "tone": "compute" }
+        ],
+        "steps": [
+          { "caption": "An image is a stack of read-only layers." },
+          { "caption": "Starting a container adds one writable layer on top.", "show": ["rw"], "highlight": ["rw"] }
+        ]
+      }
+    },
+    { "id": "h-image", "type": "image", "file": "layers.png", "alt": "A stack of three blue slabs under one orange slab.", "credit": "Learnings", "licence": "Own work", "caption": "A saved picture, with its credit underneath." }
+  ],
+  "example": [
+    { "id": "x-steps", "type": "steps", "items": ["Write a `Dockerfile`.", "Build an image from it.", "Run a container from the image."] },
+    { "id": "x-code", "type": "code", "language": "dockerfile", "code": "FROM nginx:alpine\n# Replace the default page with ours\nCOPY index.html /usr/share/nginx/html/\nEXPOSE 80", "highlight": [3], "caption": "Line 3 is lit because the text refers to it." },
+    { "id": "x-terminal", "type": "terminal", "entries": [
+      { "command": "docker build -t my-page ." },
+      { "command": "docker run --rm alpine echo hello", "output": "hello" }
+    ] },
+    { "id": "x-practice", "type": "callout", "kind": "inPractice", "text": "Add `--rm` to throwaway containers. Docker then removes them as soon as they stop." },
+    { "id": "x-video", "type": "video", "url": "https://www.youtube.com/watch?v=8fi7uSYlOdc", "title": "Containers From Scratch, Liz Rice, GOTO 2018", "why": "Builds a tiny container live, which shows that a container is an ordinary process with limits around it." }
+  ],
+  "pitfalls": [
+    { "id": "p-pitfall", "type": "callout", "kind": "pitfall", "text": "`EXPOSE` only documents a port. To reach it from your machine you still need `-p` when you run the container." },
+    { "id": "p-table", "type": "table", "header": ["", "Image", "Container"], "rows": [
+      ["What it is", "A template", "A running copy"],
+      ["Can it change?", "No", "Yes, in its own layer"],
+      ["Made with", "`docker build`", "`docker run`"]
+    ] }
+  ],
+  "deeper": [
+    { "id": "d-text", "type": "paragraph", "text": "This part stays closed until you open it. Real lessons put internals and rare cases here, so the main page stays short." }
+  ],
+  "quiz": [
+    { "id": "q-single", "type": "single", "prompt": "What do you get when you start an image?", "explanation": "Starting an image creates a container: one running copy with its own writable layer.",
+      "options": [
+        { "id": "a", "text": "A container", "explanation": "Right. `docker run` creates a container from the image and starts it.", "correct": true },
+        { "id": "b", "text": "A new image", "explanation": "New images come from `docker build`, not from running one." },
+        { "id": "c", "text": "A virtual machine", "explanation": "A container shares the host's kernel. It doesn't start a whole machine." }
+      ] },
+    { "id": "q-multiple", "type": "multiple", "prompt": "Which of these are true about an image?", "explanation": "Images are read-only templates, and many containers can share one.",
+      "options": [
+        { "id": "a", "text": "It is read-only", "explanation": "Right. Changes go to a container's own layer instead.", "correct": true },
+        { "id": "b", "text": "Many containers can use it at once", "explanation": "Right. They all read the same layers.", "correct": true },
+        { "id": "c", "text": "It changes when a container writes a file", "explanation": "The write lands in the container's writable layer, so the image stays as it was." }
+      ] },
+    { "id": "q-order", "type": "order", "prompt": "Put the steps in order.", "explanation": "You describe the image, build it, then run it.",
+      "items": [ { "id": "1", "text": "Write a Dockerfile" }, { "id": "2", "text": "Build the image" }, { "id": "3", "text": "Run a container" } ] },
+    { "id": "q-match", "type": "match", "prompt": "Match each instruction to what it does.", "explanation": "`FROM` picks the starting image, `COPY` adds files and `EXPOSE` documents a port.",
+      "pairs": [
+        { "id": "from", "left": "FROM", "right": "Chooses the starting image" },
+        { "id": "copy", "left": "COPY", "right": "Adds files to the image" },
+        { "id": "expose", "left": "EXPOSE", "right": "Documents a port" }
+      ] }
+  ],
+  "cards": [ { "id": "c1", "front": "What is the difference between an image and a container?", "back": "An image is a read-only template. A container is a running copy of it with its own writable layer." } ],
+  "sources": [
+    { "id": "s1", "title": "Dockerfile reference", "url": "https://docs.docker.com/reference/dockerfile/", "checked": "2027-01-01" },
+    { "id": "s2", "title": "Running containers", "url": "https://docs.docker.com/engine/containers/run/", "checked": "2027-01-01" }
+  ]
+}

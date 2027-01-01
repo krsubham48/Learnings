@@ -6,9 +6,11 @@ let package = Package(
     platforms: [.macOS(.v27), .iOS("26.5")],
     products: [
         .library(name: "LearningsCore", targets: ["LearningsCore"]),
+        .library(name: "SampleTopic", targets: ["SampleTopic"]),
     ],
     targets: [
         .target(name: "LearningsCore"),
-        .testTarget(name: "LearningsCoreTests", dependencies: ["LearningsCore"]),
+        .target(name: "SampleTopic", resources: [.copy("Resources/sample")]),
+        .testTarget(name: "LearningsCoreTests", dependencies: ["LearningsCore", "SampleTopic"]),
     ]
 )

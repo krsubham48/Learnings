@@ -22,7 +22,7 @@
 - One accent colour. Tone colours have the same meaning in every visual (Task 7). Colour is never the only signal.
 - Light and dark mode, text size and Reduce Motion are respected.
 - Don't show controls for later stages (Today, Review, search, labs, add topic).
-- Commits go to a local repo only. Repo-local git identity: name `krsubham48`, and the same GitHub no-reply email as `../Jarvis` (read it with `git -C ../Jarvis config user.email`). Never the user's real email. Do not add a remote or push.
+- Commits are pushed to `git@github.com:krsubham48/Learnings.git` (the user asked for this on 2027-01-01). Repo-local git identity: name `krsubham48`, and the same GitHub no-reply email as `../Jarvis` (read it with `git -C ../Jarvis config user.email`). Never the user's real email.
 
 ## Review Focus
 

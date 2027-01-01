@@ -30,3 +30,16 @@ public struct ReviewCard: Codable, Equatable, Identifiable, Sendable {
     public var front: String
     public var back: String
 }
+
+extension Lesson {
+    /// The reading sections in order, by their name in the file.
+    public var sections: [(name: String, blocks: [Block])] {
+        [("why", why), ("how", how), ("example", example), ("pitfalls", pitfalls), ("deeper", deeper)]
+    }
+
+    public var readingBlocks: [Block] { sections.flatMap(\.blocks) }
+
+    public var visuals: [Visual] {
+        readingBlocks.compactMap { if case .visual(let visual) = $0.content { visual } else { nil } }
+    }
+}
