@@ -42,6 +42,15 @@ import Testing
         #expect(detail.contains("Something new") || detail.contains("--restricted"))
     }
 
+    /// On a busy Mac the reason for a failure can arrive after the program has ended.
+    @Test func aLateErrorIsStillRead() async {
+        let claude = ClaudeCLI(
+            executable: script("(sleep 0.3; echo \"error: unknown option '--restricted'\" >&2) > /dev/null & exit 1"), workFolder: temporaryFolder(), privateWords: [])
+        let problem = await #expect(throws: ClaudeProblem.self) { try await claude.run(request()) { _ in } }
+        guard case .unreadable(_, let detail) = problem else { Issue.record("\(String(describing: problem))"); return }
+        #expect(detail.contains("--restricted"))
+    }
+
     /// If an update ever gives Claude more than we asked for, the run ends before it can use it.
     @Test func extraToolsEndTheRun() async {
         let line = #"{"type":"system","subtype":"init","tools":["WebSearch","Bash"],"claude_code_version":"9.9.9"}"#

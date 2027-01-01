@@ -21,6 +21,7 @@ struct LineProcess: Sendable {
         var rest = Data()
         var errors = Data()
         var outputEnded = false
+        var errorsEnded = false
         var code: Int32?
         var wasSilent = false
         var finish: CheckedContinuation<End, Never>?
@@ -52,14 +53,19 @@ struct LineProcess: Sendable {
         }
         errorPipe.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil } else { box.state.withLock { $0.errors.append(data) } }
+            if data.isEmpty { handle.readabilityHandler = nil }
+            box.state.withLock { state in
+                state.errors.append(data)
+                if data.isEmpty { state.errorsEnded = true }
+            }
+            box.finishIfDone()
         }
         process.terminationHandler = { ended in
             box.state.withLock { $0.code = ended.terminationStatus }
             box.finishIfDone()
-            // A child of the program may still hold the pipe open. Don't wait for it.
+            // A child of the program may still hold a pipe open. Don't wait for it.
             DispatchQueue.global().asyncAfter(deadline: .now() + 1) {
-                box.state.withLock { $0.outputEnded = true }
+                box.state.withLock { ($0.outputEnded, $0.errorsEnded) = (true, true) }
                 box.finishIfDone()
             }
         }
@@ -134,7 +140,7 @@ struct LineProcess: Sendable {
 
         func finishIfDone() {
             let done: (CheckedContinuation<End, Never>, End)? = state.withLock { state in
-                guard let code = state.code, state.outputEnded, let finish = state.finish else { return nil }
+                guard let code = state.code, state.outputEnded, state.errorsEnded, let finish = state.finish else { return nil }
                 state.finish = nil
                 return (finish, End(code: code, errors: String(decoding: state.errors, as: UTF8.self), wasSilent: state.wasSilent))
             }
