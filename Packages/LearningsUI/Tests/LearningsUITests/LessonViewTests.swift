@@ -165,4 +165,16 @@ import Testing
             model: page("images-and-layers"), breadcrumb: "Docker (sample) › Basics › Images and containers", mediaFolder: nil)
         #expect(try snapshot(view, "lesson-size", width: 680, scale: scale)[.light]!.size.width <= 680)
     }
+
+    /// A researched lesson has 30 sources or more. The list must not make the page long.
+    @Test func sourcesAreFoldedAway() throws {
+        func height(sources count: Int) throws -> CGFloat {
+            var lesson = Gallery.lesson("gallery-blocks")
+            lesson.sources = (0..<count).map { Source(id: "s\($0)", title: "Docker Docs: page \($0)", url: URL(string: "https://docs.docker.com/\($0)")!, checked: "2027-01-01") }
+            let ref = Gallery.topic.topic.lessons.first { $0.id == "gallery-blocks" }!
+            let model = LessonPageModel(lesson: lesson, ref: ref, narrator: narrator)
+            return try snapshot(LessonView(model: model, breadcrumb: "", mediaFolder: Gallery.topic.mediaFolder), "sources", width: 680)[.light]!.size.height
+        }
+        #expect(try height(sources: 34) == height(sources: 2))
+    }
 }

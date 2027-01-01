@@ -58,10 +58,11 @@ private func frameLines(_ text: String, _ style: VisualText, scale: CGFloat, max
 }
 
 public func textSize(_ text: String, _ style: VisualText, scale: CGFloat, maxWidth: CGFloat) -> CGSize {
-    let (framesetter, _) = frameLines(text, style, scale: scale, maxWidth: maxWidth)
+    let (framesetter, lines) = frameLines(text, style, scale: scale, maxWidth: maxWidth)
     let size = CTFramesetterSuggestFrameSizeWithConstraints(
         framesetter, CFRange(), nil, CGSize(width: maxWidth, height: .greatestFiniteMagnitude), nil)
-    return CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+    // SwiftUI rounds every line up to whole points. With less room than that it drops a line and shows "…".
+    return CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up) + CGFloat(max(0, lines.count - 1)))
 }
 
 /// Whether text fits in a number of lines without breaking in the middle of a word.

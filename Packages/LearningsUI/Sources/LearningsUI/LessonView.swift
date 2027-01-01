@@ -102,7 +102,6 @@ public struct LessonView: View {
     private let model: LessonPageModel
     private let breadcrumb: String
     private let mediaFolder: URL?
-    @State private var isDeeperOpen = false
 
     public init(model: LessonPageModel, breadcrumb: String, mediaFolder: URL?) {
         self.model = model
@@ -181,23 +180,8 @@ public struct LessonView: View {
     }
 
     private var deeper: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Button {
-                withAnimation(.snappy) { isDeeperOpen.toggle() }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "chevron.right").rotationEffect(.degrees(isDeeperOpen ? 90 : 0)).foregroundStyle(Color.appAccent)
-                    Text("Go deeper")
-                    Spacer(minLength: 0)
-                }
-                .reading(.section)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityValue(isDeeperOpen ? "Open" : "Closed")
-            if isDeeperOpen {
-                ForEach(model.lesson.deeper) { block($0) }
-            }
+        Fold(title: "Go deeper", style: .section, spacing: 20) {
+            ForEach(model.lesson.deeper) { block($0) }
         }
     }
 
@@ -212,8 +196,7 @@ public struct LessonView: View {
     }
 
     private var sources: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Sources").reading(.heading).accessibilityAddTraits(.isHeader)
+        Fold(title: "Sources (\(model.lesson.sources.count))", style: .heading, spacing: 12) {
             ForEach(model.lesson.sources) { source in
                 VStack(alignment: .leading, spacing: 2) {
                     WebLink(title: source.title, url: source.url).reading(.body)
@@ -221,6 +204,34 @@ public struct LessonView: View {
                         .reading(.small).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+}
+
+/// A part of the page that opens with a click on its title.
+private struct Fold<Content: View>: View {
+    var title: String
+    var style: ReadingStyle
+    var spacing: CGFloat
+    @ViewBuilder var content: Content
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            Button {
+                withAnimation(.snappy) { isOpen.toggle() }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "chevron.right").rotationEffect(.degrees(isOpen ? 90 : 0)).foregroundStyle(Color.appAccent)
+                    Text(title)
+                    Spacer(minLength: 0)
+                }
+                .reading(style)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isOpen ? "Open" : "Closed")
+            if isOpen { content }
         }
     }
 }
