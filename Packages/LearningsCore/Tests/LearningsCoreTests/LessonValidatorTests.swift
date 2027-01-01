@@ -140,6 +140,29 @@ import Testing
         Case("quiz[0]", "'b' is hidden") {
             $0.quiz[0] = question(#""type":"tapDiagram","visual":{"title":"T","alt":"A","kind":"layers","mode":"stack","layers":[{"id":"a","label":"A"},{"id":"b","label":"B"}],"steps":[{"caption":"1"},{"caption":"2","show":["b"]}]},"correct":["b"]"#)
         },
+        // Mistakes a writer that isn't a person makes
+        Case("point", "is empty") { $0.point = "  " },
+        Case("quiz[1]", "'1' is used more than once") {
+            $0.quiz[1] = question(#""type":"order","items":[{"id":"1","text":"1"},{"id":"1","text":"2"},{"id":"3","text":"3"}]"#)
+        },
+        Case("quiz[1]", "'Build' is there twice") {
+            $0.quiz[1] = question(#""type":"order","items":[{"id":"1","text":"Build"},{"id":"2","text":"Build"},{"id":"3","text":"Run"}]"#)
+        },
+        Case("quiz[1]", "'1' is used more than once") {
+            $0.quiz[1] = question(#""type":"match","pairs":[{"id":"1","left":"a","right":"A"},{"id":"1","left":"b","right":"B"},{"id":"3","left":"c","right":"C"}]"#)
+        },
+        Case("quiz[1]", "'Same' is there twice") {
+            $0.quiz[1] = question(#""type":"match","pairs":[{"id":"1","left":"a","right":"Same"},{"id":"2","left":"b","right":"Same"},{"id":"3","left":"c","right":"C"}]"#)
+        },
+        Case("how[1].visual", "'m' must be between 0 and 5") {
+            $0.how[1] = visual(#""kind":"timeline","unit":"s","end":5,"lanes":[{"id":"l","label":"L","bars":[]}],"markers":[{"id":"m","label":"M","at":6}]"#)
+        },
+        Case("how[1].visual.steps[0]", "the caption is empty") {
+            $0.how[1] = visual(#""kind":"scene","items":[\#(box)]"#, steps: #"[{"caption":" "}]"#)
+        },
+        Case("how[1].visual", "'a' needs a label") { $0.how[1] = visual(#""kind":"scene","items":[{"id":"a","label":"","rank":0}]"#) },
+        Case("why[0]", "plain text") { $0.why[0].content = .paragraph("Use <b>this</b> one") },
+        Case("outcomes[0]", "plain text") { $0.outcomes = ["Run it<br>again"] },
         // Code, tables, media
         Case("example[0]", "line 9") { $0.example[0] = try! decode(Block.self, #"{"id":"x1","type":"code","language":"bash","code":"ls","highlight":[9]}"#) },
         Case("pitfalls[0]", "row 1 has 1") { $0.pitfalls[0].content = .table(TableBlock(header: ["A", "B"], rows: [["1"]])) },
@@ -160,6 +183,17 @@ import Testing
     @Test(arguments: cases) func breakingOneRuleIsReported(_ one: Case) {
         let found = Self.issues(one.change)
         #expect(found.contains { $0.path == one.path && $0.message.contains(one.message) }, "got \(found)")
+    }
+
+    @Test func codeMayHoldTags() {
+        #expect(Self.issues { $0.why[0].content = .paragraph("Write `<b>bold</b>` and `docker run <image>`, where a < b.") } == [])
+    }
+
+    @Test(arguments: ["../../x", "A", "a_b", "-a", "a-", "", "a--b", String(repeating: "a", count: 61)]) func unsafeLessonIDsAreReported(id: String) throws {
+        var topic = Self.sample.topic
+        topic.levels[0].modules[0].lessons[0].id = id
+        #expect(!id.isSafeID)
+        #expect(LessonValidator.issues(in: topic).contains { $0.message.contains("letters, numbers and dashes") })
     }
 
     @Test func longGoDeeperIsAllowed() {
@@ -205,8 +239,19 @@ import Testing
         #expect(LessonValidator.issues(in: Self.sample.topic) == [])
         for ref in Self.sample.topic.lessons {
             let lesson = try Self.sampleLesson(ref.id)
-            #expect(LessonValidator.issues(in: lesson, ref: ref, mediaFolder: Self.sample.mediaFolder) == [], "\(ref.id)")
+            #expect(LessonCheck.issues(in: lesson, ref: ref, mediaFolder: Self.sample.mediaFolder) == [], "\(ref.id)")
         }
+    }
+
+    /// Claude gets one list with format faults and drawing faults, each fault once.
+    @Test func everyFaultIsListedOnce() {
+        let boxes = (0..<5).map { #"{"id":"n\#($0)","label":"kube-controller-manager","rank":0}"# }.joined(separator: ",")
+        var lesson = Self.valid
+        lesson.point = ""
+        lesson.how[1] = Self.visual(#""kind":"scene","items":[\#(boxes)]"#)
+        let found = LessonCheck.issues(in: lesson, ref: Self.ref, mediaFolder: nil)
+        #expect(found.contains { $0.path == "point" } && found.contains { $0.path == "how[1].visual" && $0.message.contains("phone") })
+        #expect(Set(found.map { $0.path + $0.message }).count == found.count)
     }
 
     @Test func imagesAndLayersIsValid() throws {

@@ -35,14 +35,15 @@ public struct TopicLibrary: Sendable {
         for root in roots {
             let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
             for folder in folders {
-                guard let topic = loadTopic(at: folder) else { continue }
+                guard let topic = load(folder: folder) else { continue }
                 topics[topic.id] = topic
             }
         }
         return topics.values.sorted { $0.topic.title.localizedStandardCompare($1.topic.title) == .orderedAscending }
     }
 
-    private func loadTopic(at folder: URL) -> LoadedTopic? {
+    /// One topic, or nil when the folder holds none.
+    public func load(folder: URL) -> LoadedTopic? {
         guard let data = try? Data(contentsOf: folder.appending(path: "topic.json")) else { return nil }
         do {
             let topic = try read(Topic.self, from: data, named: "topic")
@@ -62,6 +63,7 @@ public struct TopicLibrary: Sendable {
     }
 
     private func loadLesson(_ id: String, in folder: URL) -> LessonState {
+        guard id.isSafeID else { return .broken("Its id can only have \(String.safeIDRule).") }
         guard let data = try? Data(contentsOf: folder.appending(path: "lessons/\(id).json")) else { return .missing }
         do {
             return .ready(try read(Lesson.self, from: data, named: "lesson"))

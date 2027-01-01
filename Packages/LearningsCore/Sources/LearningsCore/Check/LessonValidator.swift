@@ -27,6 +27,7 @@ public enum LessonValidator {
         check.unique(lessons.map { ("lessons", $0.id) })
         let byID = Dictionary(lessons.map { ($0.id, $0) }) { first, _ in first }
         for lesson in lessons {
+            check.require(lesson.id.isSafeID, lesson.id, "an id can only have \(String.safeIDRule)")
             for id in lesson.dependsOn where byID[id] == nil {
                 check.add(lesson.id, "'\(id)' is not a lesson in this topic")
             }
@@ -67,6 +68,14 @@ private struct Checker {
         }
     }
 
+    /// Lesson text knows bold, italics, `code` and links. HTML would show up as it is written.
+    mutating func plain(_ text: String, at path: String) {
+        let tag = /<\/?(a|b|br|code|div|em|h[1-6]|i|img|li|ol|p|pre|span|strong|sub|sup|table|td|tr|u|ul)\b[^>]*>/.ignoresCase()
+        if let found = text.replacing(/`[^`]*`/, with: "").firstMatch(of: tag) {
+            add(path, "'\(found.output.0)' would be shown as plain text; use **bold**, *italics* or `code`")
+        }
+    }
+
     mutating func link(_ url: URL, at path: String) {
         require(url.isWeb, path, "links must start with https")
     }
@@ -96,6 +105,9 @@ private struct Checker {
     }
 
     mutating func length(_ lesson: Lesson) {
+        require(!lesson.point.isBlank, "point", "is empty")
+        plain(lesson.point, at: "point")
+        for (index, outcome) in lesson.outcomes.enumerated() { plain(outcome, at: "outcomes[\(index)]") }
         require(lesson.point.wordCount <= 30, "point", "must be at most 30 words")
         let words = lesson.point.wordCount + lesson.outcomes.map(\.wordCount).reduce(0, +)
             + lesson.sections.filter { $0.name != "deeper" }.flatMap(\.blocks).map(\.content.wordCount).reduce(0, +)
@@ -105,6 +117,7 @@ private struct Checker {
     // MARK: Blocks
 
     mutating func block(_ block: Block, at path: String) {
+        for text in block.content.texts { plain(text, at: path) }
         switch block.content {
         case .paragraph(let text):
             require(text.wordCount <= 90, path, "a paragraph can have at most 90 words, this has \(text.wordCount)")
@@ -142,10 +155,19 @@ private struct Checker {
         for (index, question) in questions.enumerated() {
             let path = "quiz[\(index)]"
             require(!question.explanation.isBlank, path, "needs an explanation")
+            for text in [question.prompt, question.explanation] + question.body.options.flatMap({ [$0.text, $0.explanation] }) { plain(text, at: path) }
             options(of: question, at: path)
             switch question.body {
-            case .order(let items): require(items.count >= 3, path, "needs at least 3 items")
-            case .match(let pairs): require(pairs.count >= 3, path, "needs at least 3 pairs")
+            case .order(let items):
+                require(items.count >= 3, path, "needs at least 3 items")
+                unique(items.map { (path, $0.id) })
+                // Nobody could tell which of two equal lines comes first.
+                different(items.map(\.text), at: path)
+            case .match(let pairs):
+                require(pairs.count >= 3, path, "needs at least 3 pairs")
+                unique(pairs.map { (path, $0.id) })
+                different(pairs.map(\.left), at: path)
+                different(pairs.map(\.right), at: path)
             case .complete(let template, let accepted):
                 require(template.components(separatedBy: "___").count == 2, path, "the template needs exactly one ___")
                 require(!accepted.allSatisfy(\.isBlank), path, "needs at least one accepted answer")
@@ -164,6 +186,11 @@ private struct Checker {
             case .single, .multiple, .predict, .diagnose: break
             }
         }
+    }
+
+    private mutating func different(_ texts: [String], at path: String) {
+        var seen: Set<String> = []
+        for text in texts where !seen.insert(text).inserted { add(path, "'\(text)' is there twice; each must be different") }
     }
 
     private mutating func options(of question: Question, at path: String) {
@@ -188,11 +215,16 @@ private struct Checker {
 
     mutating func visual(_ visual: Visual, at path: String) {
         unique(visual.elementIDs.map { (path, $0) })
+        let edges = if case .scene(let scene) = visual.kind { Set(scene.edges.map(\.id)) } else { Set<String>() }
+        for element in visual.kind.elements where element.label.isBlank && !edges.contains(element.id) {
+            add(path, "'\(element.id)' needs a label")
+        }
         for (index, step) in visual.steps.enumerated() {
             let stepPath = "\(path).steps[\(index)]"
+            require(!step.caption.isBlank, stepPath, "the caption is empty")
+            plain(step.caption, at: stepPath)
             require(step.caption.count <= 140, stepPath, "a caption can have at most 140 characters, this has \(step.caption.count)")
             known(step.show + step.hide + step.highlight + step.relabel.map(\.id), in: visual, at: stepPath)
-            let edges = if case .scene(let scene) = visual.kind { Set(scene.edges.map(\.id)) } else { Set<String>() }
             for move in step.moves where !edges.contains(move.edge) {
                 add(stepPath, "'\(move.edge)' is not an edge, so nothing can move along it")
             }
@@ -208,6 +240,9 @@ private struct Checker {
         case .timeline(let timeline):
             for bar in timeline.lanes.flatMap(\.bars) where !(0 <= bar.start && bar.start < bar.end && bar.end <= timeline.end) {
                 add(path, "'\(bar.id)' must start before it ends, between 0 and \(timeline.end)")
+            }
+            for marker in timeline.markers where !(0...max(0, timeline.end)).contains(marker.at) {
+                add(path, "'\(marker.id)' must be between 0 and \(timeline.end.formatted())")
             }
         case .chart(let chart):
             for series in chart.series { require(series.points.count >= 2, path, "'\(series.id)' needs at least 2 points") }
@@ -268,6 +303,18 @@ extension GridVisual {
 }
 
 extension BlockContent {
+    /// Text that is drawn with bold, italics, code and links.
+    var texts: [String] {
+        switch self {
+        case .heading(let text), .paragraph(let text), .callout(_, let text): [text]
+        case .steps(let items): items
+        case .term(let term, let definition): [term, definition]
+        case .table(let table): table.header + table.rows.flatMap(\.self)
+        case .video(let video): [video.why]
+        case .code, .terminal, .image, .visual: []
+        }
+    }
+
     /// Words a person reads. Code and terminal output are looked at, not read through.
     var wordCount: Int {
         switch self {
@@ -283,6 +330,11 @@ extension BlockContent {
 }
 
 extension String {
+    static let safeIDRule = "small letters, numbers and dashes, at most 60"
+
+    /// Ids become file names, and they may come from Claude.
+    public var isSafeID: Bool { count <= 60 && wholeMatch(of: /[a-z0-9]+(-[a-z0-9]+)*/) != nil }
+
     var wordCount: Int { split(whereSeparator: \.isWhitespace).count }
     var isBlank: Bool { allSatisfy(\.isWhitespace) }
     var lineCount: Int { split(separator: "\n", omittingEmptySubsequences: false).count }

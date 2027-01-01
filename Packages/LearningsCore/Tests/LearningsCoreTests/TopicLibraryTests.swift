@@ -84,4 +84,20 @@ import Testing
         let image = ImageBlock(file: file, alt: "A", credit: "C", licence: "L")
         #expect((image.location(in: URL(filePath: "/media")) != nil) == isAllowed)
     }
+
+    /// Lesson ids come from Claude, and an id is used as a file name.
+    @Test func unsafeLessonIDsAreNeverRead() throws {
+        try write(topicJSON(lessons: ["../../secret"]), "t/topic.json")
+        try write(lesson, "secret.json")
+        let topic = try #require(TopicLibrary(roots: [root]).load().first)
+        guard case .broken(let reason) = topic.lessons["../../secret"] else { Issue.record("it must not open"); return }
+        #expect(reason.contains("letters, numbers and dashes"))
+    }
+
+    @Test func oneTopicLoadsOnItsOwn() throws {
+        try write(topicJSON(lessons: ["a"]), "t/topic.json")
+        try write(lesson, "t/lessons/a.json")
+        #expect(TopicLibrary(roots: []).load(folder: root.appending(path: "t"))?.id == "t")
+        #expect(TopicLibrary(roots: []).load(folder: root.appending(path: "nothing")) == nil)
+    }
 }
