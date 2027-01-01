@@ -27,6 +27,8 @@ Read it from start to finish and do the quiz. Then look at the estimate for the 
 
 **Checked 2027-01-01** before you read it: of its 25 claims, the fact check supported 23 and corrected 2. Fourteen of the riskiest were looked up again by hand on the original pages, and all were right.
 
+**Verdict, 2027-01-01: write the other 100 lessons like this one.** No changes asked for.
+
 ## 3. The window
 
 Close the window and click the Dock icon. The window should come back, and research should go on in between.
